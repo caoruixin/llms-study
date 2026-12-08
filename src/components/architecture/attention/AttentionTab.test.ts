@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The real Lab pulls in the trace engine UI and (lazily) three.js. Here it is a stub that does the one thing that
 // matters for routing: like the Lab, it can write `trace` / `frame` back and remove one of its own params.
-vi.mock('../AttentionLab', () => ({
+vi.mock('./lab/AttentionLab', () => ({
   default: function LabStub() {
     const [params, setParams] = useSearchParams()
     const write = (change: (next: URLSearchParams) => void) => setParams(current => { const next = new URLSearchParams(current); change(next); return next }, { replace: true })

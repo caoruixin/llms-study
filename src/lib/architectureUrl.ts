@@ -120,12 +120,22 @@ export function evolutionLink(state: Partial<EvolutionState> = {}): string {
   return `/architecture?${evolutionParams({ ...DEFAULT_EVOLUTION_STATE, ...state }).toString()}`
 }
 
+/**
+ * Where an app-generated Lab link lands: Trace v2, frame 45 = token t8 at the fourth stage (Score for attention
+ * mechanisms), a state in which every token is in the cache and weights are on screen — not the empty first frame.
+ * Restated here (this module does not load the Lab engine) and pinned to it by architectureUrl.test.ts.
+ */
+export const LAB_LINK_TRACE = '2'
+export const LAB_LINK_FRAME = 45
+
 /** Router path into the Attention lab from the evolution tab. `from` is context only (a model id or `beat:<id>`). */
 export function attentionLabLink(mechanism: string, options: { compare?: string; from?: string } = {}): string {
   const next = new URLSearchParams()
   next.set('tab', 'attention')
   next.set('mechanism', mechanism)
   if (options.compare) next.set('compare', options.compare)
+  next.set('trace', LAB_LINK_TRACE)
+  next.set('frame', String(LAB_LINK_FRAME))
   if (options.from) next.set('from', options.from)
   return `/architecture?${next.toString()}`
 }

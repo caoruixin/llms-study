@@ -21,7 +21,7 @@ npm run dev -- --host 127.0.0.1
 - Head Sharing / Latent KV：`/#/architecture?tab=attention&mechanism=gqa&compare=mla&trace=2&frame=45`
 - Recurrent State：`/#/architecture?tab=attention&mechanism=gdn&compare=kda&trace=2&frame=46`
 - Cross-layer sharing：`/#/architecture?tab=attention&mechanism=csa2&trace=2&frame=44`
-- 强制二维：追加 `&view=2d`
+- 3D 场景（可选，按需加载 three.js）：追加 `&view=3d`；`&view=2d` 仍被接受，等同于默认的 2D 图解
 - 从模型卡进入机制：`/#/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash`
 
 `tab`、演进页的 `model` / `models` / `evo` / `cmp` / `beat` / `vendor` / `feature`，以及 Attention 页的 `mode`、导览的 `lesson` / `step` / `q` / `h`、实验室的 `mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view` 和 `from` 写入 hash 路由的 query，刷新和复制链接可恢复。Attention 页显示导览还是实验室，见下文「Attention 页：Guide | Lab」。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态（包括演进页的视图与故事节拍）。机制链接带 `from=<modelId>`（仅表示来源），不把 `model` 带进 Attention tab。
@@ -38,7 +38,7 @@ npm run dev -- --host 127.0.0.1
 | `vendor` | `VendorId` | 列表的 Provider 筛选 |
 | `feature` | `TermId` | 列表的 Architecture feature 筛选（只列目录里实际用到的术语，带计数） |
 
-旧链接保持原意：没有 `evo` 且 `models` 含两个及以上有效 id → 列表视图并打开对比面板；没有 `evo` 只有 `model` → 演进图并选中该模型。因此页面只在省略会改变含义时才写 `evo`（列表视图，或已选两个以上对比模型）。搜索文字、列表的排序方式与 Baseline 选择属于当前浏览状态，不进 URL。Trace v2 使用 8 × 6 = 48 帧；不含 `trace=2` 的旧链接按原 token 与操作语义迁移（例如原 MHA frame=37 → v2 frame=45）。`head` / `head2` 缺省为 All Heads；指定 0–3 只改变强调。播放中每次只推进一个计算阶段；回放从同一固定轨迹读取，不累计浮点误差。播放控件组聚焦后，Space 播放／暂停，左右箭头单步；滑块、原生 select、折叠卡片与二维选择器可通过键盘操作。
+旧链接保持原意：没有 `evo` 且 `models` 含两个及以上有效 id → 列表视图并打开对比面板；没有 `evo` 只有 `model` → 演进图并选中该模型。因此页面只在省略会改变含义时才写 `evo`（列表视图，或已选两个以上对比模型）。搜索文字、列表的排序方式与 Baseline 选择属于当前浏览状态，不进 URL。Trace v2 使用 8 × 6 = 48 帧；不含 `trace=2` 的旧链接按原 token 与操作语义迁移（例如原 MHA frame=37 → v2 frame=45）。`head` / `head2` 缺省为 All Heads；指定 0–3 只改变强调。实验室默认按步走（Step ▸ 前进一个阶段后停下），Auto 是显式开关；回放从同一固定轨迹读取，不累计浮点误差。快捷键在整个 tab 上生效（见下文「实验室：播放与快捷键」）；滑块、原生 select、折叠卡片可通过键盘操作，图里的方块经 Inspect 下拉框选择。
 
 ## 数据与渲染边界
 
@@ -60,23 +60,35 @@ npm run dev -- --host 127.0.0.1
 | `src/components/architecture/Term.tsx` | `Term` / `Concept`（带虚线下划线的按钮 + 弹出解释，portal 到 `<body>` 或所在的 `<dialog>`）、纯文本的 `TermLabel`、`Glossary`（先基础概念，后架构机制） |
 | `src/lib/attention/routeState.ts` | Attention 页显示导览还是实验室（`resolveAttentionRoute`）、切换时的参数裁剪（`switchMode`）、链接构造（`labHref` / `guideHref`）。不 import 实验室引擎；用到的三个常量由测试与 `engine.ts` 对齐 |
 | `src/lib/attention/lesson.ts` | 导览的数值：`LESSON_FIXTURE`、`buildLesson`（每个 Head、每个提问位置的 q / 完整打分行 / 缩放 / 掩码 / 权重 / 输出，以及 Concat 与 Wᴼ）、`dotTerms` / `projectTerms`、显示格式 |
-| `src/lib/attention/lessonSteps.ts` · `shortcuts.ts` | 导览的步骤模型（`LESSON_CHAPTERS`、`clampLessonState`、`nextLessonStep`、URL 读写）；← / → 快捷键的判定（`resolveShortcut`） |
+| `src/lib/attention/lessonSteps.ts` · `shortcuts.ts` | 导览的步骤模型（`LESSON_CHAPTERS`、`clampLessonState`、`nextLessonStep`、URL 读写）；快捷键的判定（`resolveShortcut`：导览的 ← / →，以及带 `mode: 'lab'` 上下文的实验室键位） |
 | `src/data/attentionLesson.ts` | 导览的全部文案（英文标题 + 中文说明）；首次出现的基础概念标记为 `Concept` |
 | `src/components/architecture/attention/*` | `AttentionTab`（Guide \| Lab 开关，实验室仍按需加载）、`GuidedLesson`、`lessonFigures`（七步的图与 Try it）、`LessonFormula`（公式条）、`attention.css`（前缀 `arch-attn-`） |
 | `src/lib/attention/engine.ts` | 确定性的投影、选择、Softmax、输出、缓存记账和 State 轨迹 |
-| `src/lib/attention/sceneGraph.ts` | 将本阶段轨迹转换为带对象 ID 的语义节点和有效路径，不重新计算 Attention |
+| `src/lib/attention/sceneGraph.ts` | 将本阶段轨迹转换为带对象 ID 的语义节点和有效路径，不重新计算 Attention。节点另带给 2D 布局用的语义提示，全部是新字段（`role`、`kvGroup`、token 列 `cols`、`layer`、`parts`）；原有字段（包括只在缓存条目上有值的 `group`）与改版前逐帧相同，帧带 `mechanism` / `variant` / `heads`（每个 Head 的条目、是否选中、score、weight）；都是从轨迹照抄，3D 的 `position` 不受影响 |
+| `src/lib/attention/layout2d.ts` | 2D 图解的纯布局：`layoutScene(frame, { width, focus }) → { nodes, edges, bands, headers, regions, … }`，三种变体（attention / recurrent / structural），按 CSS 像素 1:1。文字宽度用 `estimateWidth` 估算（CJK≈1em、Latin≈0.55em），所以「标签不溢出」能在单元测试里证明 |
+| `src/lib/attention/captions.ts` · `src/data/attentionCaptions.ts` | 每种机制 × 每个阶段的说明（13 × 6）：`captionFor(id, stage)`、`stageIsEmpty(id, stage)`；六个家族模板 + 机制覆盖、空阶段表、工具栏的机制分组、保真徽标的一句话解释 |
+| `src/lib/attention/playback.ts` | 帧的步进：`nextFrame(ids, frame, dir)`（跳过对屏幕上**所有**面板都为空的阶段）、`frameOf(t, stage)` |
+| `src/lib/attention/formulaFocus.ts` | 公式条：`ATTENTION_THEORY[id].equation`（已核验的原文，不改）的每一行、每个 `; ` 子句在哪些阶段点亮、用哪种角色色；形状由测试与原文对齐 |
+| `src/lib/attention/format.ts` | `fmt` / `formatBytes` / `formatWeight` |
 | `src/data/attentionTheory.ts` | 13 种机制的官方章节、已实现过程、省略项和教学公式 |
 | `src/lib/kdaEngine.ts` | 已有 GDN / KDA 数值核；实验室复用其中的状态更新函数 |
 | `src/components/ModelEvolution.tsx` | 演进页的编排层：状态全部来自 URL（`readEvolutionState`），组合 `src/components/evolution/*` |
-| `src/components/architecture/AttentionLab.tsx` | 共享时间轴、数值解释、二维回退与状态增长图 |
-| `src/components/architecture/TraceScene.tsx` | Three.js 场景、OrbitControls、raycast 选择和资源释放 |
+| `src/components/architecture/attention/lab/AttentionLab.tsx` | 实验室的组合层（hero、工具栏、播放条、面板、增长图）与全 tab 快捷键监听；`lab.css`（前缀 `arch-lab-`）只随这个 lazy chunk 加载 |
+| `…/lab/useLabPlayback.ts` | 播放头、URL 对账（外部导航 / 自己的写回 / 400 ms 合并写回）、Auto、视图与 Head 焦点。Auto 的阶段内进度是一个小 store，不是 React state，面板不会随它重渲染 |
+| `…/lab/LabToolbar.tsx` · `PlaybackBar.tsx` | 机制选择（由简到繁，按解决的问题分组）、对比、2D / 3D 切换、「Start with plain attention (MHA)」；Step / Prev / Token、Auto、速度、滑块、读数、快捷键提示与说明面板 |
+| `…/lab/LabPanel.tsx` | 一种机制的面板：标题与保真说明 → 阶段与 token 导航 → 图 + 图例 → This step → Go deeper |
+| `…/lab/SceneDiagram2D.tsx` · `Legend.tsx` · `labColors.ts` | 默认渲染器：按 `layoutScene` 画出的 SVG（不缩放、不依赖动画）；图例与颜色语义 |
+| `…/lab/StepExplainer.tsx` · `LabFormula.tsx` | 「This step · 这一步」：本机制本阶段的说明、公式条、当前 Head 的 score / weight 行、三个读取统计 |
+| `…/lab/DeepDive.tsx` · `WeightsTable.tsx` · `MatrixView.tsx` · `MemoryLedgerView.tsx` | 「Go deeper · 深入」：内存账本、张量检查器、操作路径、稀疏索引、全 Head 权重表、中间张量、输出合并、存储对象、公式与固定矩阵、理论对齐、阅读须知（全部默认收起） |
+| `…/lab/GrowthChart.tsx` | State growth：自带控件与状态，可单独嵌入（后续的课程章节会复用） |
+| `…/lab/Scene3D.tsx` · `src/components/architecture/TraceScene.tsx` | 可选的 3D 场景（`view=3d`）：three.js、OrbitControls、raycast 选择和资源释放；`animate={false}` 时为静态画面 |
 | `src/data/attention.ts` | 13 种机制的速查表与实验室入口 |
 
-数值内核不依赖 React 或 Three.js。`AttentionTrace v2 → AttentionStep → HeadTrace / MergeTrace / IndexTrace / stageStorage` 记录所有 Heads、输出合并、选择归属与逐阶段存储快照。`buildSceneFrame` 生成语义节点与本阶段允许的边；3D、2D、Inspector、Weights 与账本读取同一轨迹。普通机制只显示一个实际计算层；CED / CSA2 使用独立的跨层结构轨迹，不借用 MLA 输出。全 Heads 总览为默认，焦点不会隐藏其他 Heads 的计算。
+数值内核不依赖 React 或 Three.js。`AttentionTrace v2 → AttentionStep → HeadTrace / MergeTrace / IndexTrace / stageStorage` 记录所有 Heads、输出合并、选择归属与逐阶段存储快照。`buildSceneFrame` 生成语义节点与本阶段允许的边；2D 图解、3D 场景、Inspector、Weights 与账本读取同一轨迹。普通机制只显示一个实际计算层；CED / CSA2 使用独立的跨层结构轨迹，不借用 MLA 输出。全 Heads 总览为默认，焦点不会隐藏其他 Heads 的计算。
 
-粒子沿可见连线的同一条 QuadraticBezierCurve 运动；所有面板使用共享阶段时钟。暂停冻结运动，回放不累计数值误差；合并路径按 Head Output → Concat → Wᴼ 的依赖顺序运动。动画速度不是吞吐量。节点 ID 含存储对象与所属 Head / Group，点击其他缓存行能读取该行真实张量。
+所有面板使用共享阶段时钟。节点 ID 含存储对象与所属 Head / Group，点击其他缓存行能读取该行真实张量。3D 场景里粒子沿可见连线的同一条 QuadraticBezierCurve 运动，合并路径按 Head Output → Concat → Wᴼ 的依赖顺序运动；暂停冻结运动，回放不累计数值误差。动画速度不是吞吐量。
 
-Three.js 仅在 Attention tab 的 3D 视图首次加载。每次更新释放旧 geometry、material；卸载清理 RAF、ResizeObserver、DOM listeners、OrbitControls、WebGLRenderer 与 context。浏览器后台暂停播放。`prefers-reduced-motion`、初始化失败、context lost 使用同一语义图的二维界面。标签为屏幕空间 DOM，默认相机适配场景，手机纵向对照。
+Three.js 只在读者选择 3D 场景（`view=3d`）时加载，默认不请求。每次更新释放旧 geometry、material；卸载清理 RAF、ResizeObserver、DOM listeners、OrbitControls、WebGLRenderer 与 context。浏览器后台暂停 Auto。开了「减弱动态效果」的读者也可以选 3D，得到静态画面（没有粒子、没有相机阻尼）；WebGL 初始化失败或 context lost 时回到 2D 图解并给出一行提示。3D 的标签为屏幕空间 DOM（保持 10px，放大会互相遮挡；可读的图是 2D 图解），canvas 为 `touch-action: pan-y`，纵向拖动滚动页面。
 
 旧 `ModelSpec` / `KVSpec` API 保持兼容。目录用 `legacyModelId` 引用旧条目；V4.1、Qwen3.8 等复杂架构不会自动进入旧显存计算器。修正原始 Llama 3 的 8K context 和 DeepSeek V3 的权重许可证，不改变旧计算器公式。
 
@@ -85,7 +97,7 @@ Three.js 仅在 Attention tab 的 3D 视图首次加载。每次更新释放旧 
 Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 开关切换：
 
 - **Guide**（默认）：面向学习者的分步课。第 1 章 “How one head computes attention · 一个 Head 怎么算” 共七步：① Tokens become vectors ② Three roles: Q, K, V ③ Score = Q · K ④ Causal mask ⑤ ÷√d, then softmax → weights ⑥ Weighted sum of V → output ⑦ Four heads, then Concat → Wᴼ。每一步是同样的四块：图（由课程数值生成）、一段中文说明、公式条（整条 `Attention(Q,K,V) = softmax(QKᵀ/√d + mask) · V`，本步的项点亮、其余变淡，外加本步的张量形状与真实模型的尺度）、一个 “Try it · 试一试”。每一步标出它对应实验室的哪个阶段。不自动播放；不使用 WebGL、KaTeX 或 framer-motion；Reduce Motion 下所有状态变化都是即时的。
-- **Lab**：原有的 Trace v2 实验室，`AttentionLab.tsx` / `TraceScene.tsx` 在这一步没有改动。导览模式下不请求实验室和 three.js 的 chunk。
+- **Lab**：Trace v2 实验室，13 种机制的同一套计算。导览模式下不请求实验室的 chunk；three.js 只在实验室里选择 3D 场景时才请求。详见下文「实验室：2D 图解、说明、播放」。
 
 ### 路由（`src/lib/attention/routeState.ts`）
 
@@ -139,6 +151,51 @@ Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 
 - 每张图的表头都是六个 token 按钮：点任何一个就把它设为提问词（写入 `q`），所有步骤按它重算。
 - 图主要是表格（数字本身就是文本）；连线图、三角掩码图和堆叠条带 `role="img"` 与文字摘要。颜色角色全课一致：Q、K、V、score / weight、output 各一种颜色；被掩码的区域用斜线底纹并写明 −∞，不单靠颜色。
 - Q、K、V、attention head、dot product、softmax、causal mask、attention weight 加入 `CONCEPTS`，在课文首次出现处是可点开的 `Concept`。
+
+## 实验室：2D 图解、说明、播放
+
+### 渲染器：2D 默认，3D 可选
+
+- 默认渲染器是 **2D 图解**（`SceneDiagram2D`），对所有人一样，包括开了「减弱动态效果」的读者；它不含任何动画。`view=3d` 选择 three.js 场景，`view=2d` 等同于不写。工具栏的两段开关是「2D diagram · 2D 图解 | 3D scene · 3D 场景」。
+- 2D 布局不复用 3D 的坐标。`layoutScene` 按节点的语义角色摆放，三种变体：
+  - **attention**（MHA / MQA / GQA / MLA / SWA / DSA / QSA / MSA / CSA / HCA）：一张共享的 token 列网格，数据自上而下：token 表头 → 输入 x[t] → Cache（每个 KV 组一行，行首是 W_K·W_V 投影；压缩机制为摘要行 + 窗口行；窗口机制多一行 Evicted；有索引器 / 压缩缓冲的多一行细条）→ Route（仅有选择节点的机制）→ Score / weights（每个 Query Head 一行，行首是 Q）→（latent 机制的 Σ w·c）→ Head outputs → Concat → Wᴼ → Attention output。标签在轴上（列表头、行首），不在每个格子上。
+  - **recurrent**（GDN / KDA）：每个 Head 一列，K/V → Decay → State（4×4 热力格）→ Predict → Write → Q → Output；写回 State 是唯一向上的边，画成列右侧的回环。
+  - **structural**（CSA2）：共享存储一行在上，下面是「层 × 角色」网格，图上写明 Structure only。
+- 连线：缓存格 → 权重格是 token 列内的竖线，走每个格子右侧预留的 lane，同列不同 Head 各占一条 lane，所以按构造不会交叉。粗细 `1 + 6·w/max`、不透明度 `0.3 + 0.7·w/max`，**相对本行最大值**（教学权重接近均匀，绝对编码看不出差别）；权重数字印在格子里。Score 阶段虚线、Aggregate 阶段实线。一帧不超过 12 条路径时画全部 Head 的连线，否则只画一个 Head 的（焦点 Head；没有焦点时画 H0 并提示「Pick a head to see its connections」），其它 Head 的权重仍以条形留在各自的行里。
+- 颜色语义（`labColors.ts`，图例里逐条解释）：Head = 色相（原有四色）；KV 组 = 位置（缓存的一行）+ 行首的括注（`H0·H1 share · 共享`），不用色相；存储类型 = 填充图案（图里的格子和内存条用同一套）；权重 = 粗细 + 条形；还没算到 = 灰框；未到达的 token = 斜线底纹并写明 `mask = −∞`；被淘汰 = 虚线框加斜杠；稀疏选择 = ✓ / ×。
+- 交互：点任何方块 = 选中它（与 Inspect 下拉框是同一个选择，并打开 Go deeper 里的 Tensor inspector）；点 token 列 = 切到该 token；图例里的 Head 色块 = 焦点。SVG 是 `role="img"` 加每一步的文字摘要，方块不是 tab 停靠点——键盘路径是 Inspect 下拉框；Go deeper 的 Operation paths 是完整的文字等价物。
+- 根节点保留 `data-testid="scene-<mechanism>"`、`data-stage`、`data-edge-count`（语义路径数，等于 `buildSceneFrame(...).edges.length`）、`data-active-heads`，另有 `data-drawn-edges`、`data-strand-head`、`data-variant`。
+- 390px：图宽约 352px → 行首 56px、八列各约 37px；权重显示两位小数（`.12`）。token 表头不用省略号截断：列宽放得下就写全（`Cache` 在 360px 手机上也写全），放不下用 `layout2d.ts` 里写好的短写（`TOKEN_SHORT`：`Attention` → `Attn`），再放不下就只留 `t5`；完整的 token 在 tooltip 和按钮的无障碍名称里。图上方的 token 按钮条按面板宽度（container query）做同样的切换，窄到放不下八个 40px 按钮时折成两行。图不设固定高度、不拦截触摸，页面在图上可以正常滚动。
+
+### 每种机制自己的说明
+
+`captionFor(id, stage)` 返回本机制在本阶段的说明：只讲屏幕上这一种机制，用导览的词汇（Q、K、V、score、mask、softmax、weights、output）。文案在 `src/data/attentionCaptions.ts`，是对 `attentionTheory.ts` 与原有阶段说明的改写和具体化，不新增行为；其中的数字（窗口 3、Top-2、α = 0.8 …）是实验室的教学数值。
+
+给一种机制加 / 改说明：
+
+1. 在 `CAPTION_FAMILY` 里把它归入一个家族（dense / latent / windowed / sparse / compressed / recurrent），家族模板给出成员共有的阶段；
+2. 在 `OVERRIDES[id]` 里写它不同的阶段（0–5）；可以六个都写；
+3. 对它为空的阶段写进 `EMPTY_STAGES[id]`，并在那个阶段的说明里讲清「为什么这一步对它是空的」（要出现机制名）；
+4. 说明里只能出现它自己的名字；确实是「和 X 一样，只是…」的，把 X 写进 `CAPTION_BASES[id]`；Structure only 的机制（目前只有 CSA2）不能把 score、权重、数值说成「算出来 / 显示出来」的东西，只能出现在「不计算也不显示 …」这样的否定句里；
+5. 把它加进 `MECHANISM_GROUPS` 的一个分组（决定工具栏里的位置）；在 `FORMULA_FOCUS[id]` 里给它的公式每个子句标上阶段。
+
+`captions.test.ts` 检查：13 × 6 齐全、不点名其它机制（按整词匹配，`CSA2` 不算提到 `CSA`）、结构型机制的说明与看图提示不含被当作已计算的 score / 权重 / 数值、`stageIsEmpty` 与「该阶段所有帧既没有路径也没有高亮节点」一致。目前为空的只有 Route：MHA / MQA / GQA / MLA / SWA / HCA。（CSA2 的 Project 没有路径，但每层的 Main Q 是高亮的，所以不算空。）空阶段仍在阶段列表里（虚线框，标「empty · 空」），面板里显示「Nothing to do here for GQA · 这一步对它是空的」；深链接到空帧照常打开。
+
+### 面板的两层：This step / Go deeper
+
+每个面板从上到下：标题（名称、中文名、保真徽标及一句话解释、一句话直觉）→ 阶段与 token 导航 → 图 + 图例 → **This step · 这一步**（本机制本阶段的说明、看图提示、公式条、当前 Head 对当前 token 的 score / weight 行、三个读取统计）→ **Go deeper · 深入**（全部默认收起）。没有选 Head 时，score / weight 行显示 H0 并说明原因。公式条用的是 `ATTENTION_THEORY` 里已核验的公式原文：本阶段在算的子句点亮，其余变淡。给复核者的说明（「不代表实际 Kernel 排程」「References 不重复计数」等）在 Go deeper 里。
+
+### 播放与快捷键
+
+- 默认按步走：`Step ▸` 前进一个阶段并停下；`◂ Prev`、`⏮ Token` / `Token ⏭`、滑块、读数（`t5 「Attention」 · Score · 28 / 48`）。Step 与 Auto 跳过对屏幕上所有面板都为空的阶段；对比模式共用一个时钟，只要有一个面板在该阶段有事可做就停。
+- `Auto · 自动播放` 是显式开关：默认关、页面不会自己启动；1× 时每个阶段 3 秒（0.5× / 2× 可选）；切到后台标签页时暂停；开了「减弱动态效果」时没有进度条动画，时间到了直接切换。
+- 快捷键（整个 tab，`resolveShortcut` 的实验室上下文；提示行常驻在播放条里，`?` 打开说明面板）：`←` / `→` 一步，`Shift+←` / `Shift+→` 一个 token，`1`–`6` 当前 token 的第 N 个阶段，`Space` 开关 Auto，`?` 说明。以下情况不处理：按着 Alt / Ctrl / Meta、事件已被处理、目标是 input / select / textarea / 滑块、在 `[role=tablist]`、对话框或弹层里；`Space` 落在按钮、链接、`summary` 上时归那个控件。
+- 播放头与 URL（规则是 `playback.ts` 里的纯函数 `labUrlSignature` / `classifyUrlChange` / `writeStillValid`，有单元测试）：播放头是本地状态，拖动即时生效；停止变化 400 ms 后用 `replace` 写一次 `trace` / `frame`（WebKit 限制 history 写入频率）。URL 里**实验室的状态**（`mechanism`、`compare`、`trace`、`frame`、`view`、`head`、`head2` 任何一项，不只是帧号）变了：
+  - 是实验室自己的写入到达 → 保留本地播放头。自己的每次写入都在 history entry 的 state 里带一个唯一 token，并记为 pending；到达一次后即作废，所以 Back / Forward 回到自己写过的 entry 也算外部导航。
+  - 否则是外部导航（链接、粘贴的 hash、Back / Forward）→ URL 赢：在那次渲染里把播放头移到 URL 的帧、停止 Auto，尚未触发的写回被取消（定时器随 effect 清理；触发前还会再核对一次「排队时的状态」是否仍是当前状态）。
+  - 实验室不拥有的参数（`mode`、`from`、`tab`）不参与比较，所以 tab 自己补写 `mode=lab` 不会被当成导航。
+  - 「上次见到的状态」是 React state 而不是渲染期间修改的 ref，pending 集合只在提交后修改，所以在 dev server 的 StrictMode 双重渲染下也成立。早先的实现只比较 `trace:frame`：跳到「帧号相同、机制或对比不同」的链接不被视为导航，400 ms 后旧播放头被写回、覆盖了新链接（QA-P0-01）。
+- 应用自己生成的实验室链接都带明确的机制和一个非平凡的帧：导览末尾与「Start with plain attention」→ MHA 的 frame 45；演进页的机制标签与故事节拍（`attentionLabLink`）→ `trace=2&frame=45`。没有 `mechanism` 的旧链接仍然打开 GQA。
 
 ## 演进页的叙事数据
 
@@ -261,20 +318,15 @@ npm run build
   ```
 
   脚本通过 Vite 的 SSR loader 直接加载 `src/lib/attention/lesson.ts`，屏幕上的每个数字都与 `buildLesson(LESSON_FIXTURE)` 比较（脚本里没有第二份算法）。覆盖：`tab=attention` 与旧书签 `trace=2&frame=0` 进入导览；七步分别经步骤条、Next / Prev、← / → 到达，标题、进度、实验室阶段、公式条点亮的项、焦点与播报；每一步的图与 Try it（投影逐行、先猜再看、点分数看算式、掩码三角与前后挪动、缩放开关、逐 token 贡献、四个 Head 与 Concat / Wᴼ）；换提问词后各步重算；刷新与分享链接恢复 `step` / `q` / `h`，非法值被夹住；← / → 不抢页面 tab 条、滑块、select、文本框和 Concept 弹层的方向键；tab 往返恢复课程步骤；导览模式下没有 `canvas`、不请求实验室与 three.js；模式切换 push 一条历史、实验室写回 `frame` 和刷新后仍在实验室、Back 回到原步骤；所有旧链接与本文档里的 Attention 链接仍打开实验室且状态不变；课程末尾的 Open in the Lab、机制速查表、演进页的机制标签与故事节拍链接都进入实验室；390×844 下每一步无横向溢出、文字 ≥12px、触控目标 ≥40px；`reducedMotion: 'reduce'` 下整套桌面流程重跑，且没有任何元素带 transition / animation、页面不会自己前进。
-  「实验室已打开时，页内跳到一条旧链接后帧位置正确」这一条只在生产构建上断言：dev server 的 React StrictMode 会把组件渲染两次，`AttentionLab.tsx` 在渲染期间同步播放位置的写法在第二次渲染时丢失（加入导览之前的提交在 dev 下表现相同，生产构建正常）。
-- **Attention 实验室**：`scripts/architecture-repro.py`（Python Playwright，Chromium + WebKit）。其中原有的演进页断言已移到上面的脚本，只保留「带 `from=` 进入 Attention tab、不夹带演进页参数」这一条交接检查。脚本里的每次跳转都带 `mechanism`，按路由规则 3 进入实验室，因此加入导览后脚本本身不需要改动；实验室里的 URL 现在会多出 `mode=lab`，脚本的 URL 断言（`trace=2`、`head=3`、`frame=N(&|$)`、不含 `model=` / `evo=`）不受影响。
+- **Attention 实验室**：`scripts/attention-lab-repro.mjs`（Node Playwright，仅 Chromium）。
 
-Attention 实验室的脚本使用 Python Playwright 1.52（与仓库既有浏览器版本一致）：
+  ```bash
+  # 默认 http://localhost:5173，也可传入地址或设 ATTENTION_BASE；dev server 和生产构建的 vite preview 都要跑
+  node scripts/attention-lab-repro.mjs [baseUrl] [--shots <截图目录>]
+  ```
 
-```bash
-python3 -m venv /tmp/architecture-qa
-/tmp/architecture-qa/bin/pip install playwright==1.52.0
-/tmp/architecture-qa/bin/python -m playwright install chromium webkit
-# 先运行 npm run dev
-/tmp/architecture-qa/bin/python scripts/architecture-repro.py
-```
-
-脚本覆盖从 `from=` 链接进入、切换 tab 时的参数裁剪、前后单步、播放暂停、同步对照、URL 恢复、键盘、13 种机制、旋转缩放、强制二维、reduced motion、WebGL 初始化失败、390px 布局以及 renderer context 释放。报告和截图输出到被忽略的 `output/playwright/attention-v2/`。
+  期望的路径数、空阶段、步进顺序和「是否点名了别的机制」都来自应用自己的纯模块（Vite SSR loader 加载）。覆盖：默认 2D、没有 `canvas`、不请求 three.js；机制列表的顺序与分组、Start with MHA；旧五阶段链接的迁移、`head` / `head2`、Inspector 显示所选对象、点方块 / token 列 / 图例色块；Back / Forward 与页内 hash 跳转（含带着未写回的播放头跳到旧链接——dev 的 StrictMode 下同样断言）；导航与未写回的播放头赛跑（QA-P0-01：帧号相同而对比 / 机制 / Head 不同的链接、Back / Forward、Auto 播放中来了链接，分别在 0 / 500 / 1200 ms 后断言 URL 与播放头；以及自己的写入不被误判——Auto 跨过自己的写回继续播放）；token 表头与按钮条不出现省略号截断（390、360、对比面板）；360×740 下的溢出、字号与触控目标；13 种机制 × 6 个阶段的节点数、路径数、参与的 Head、本机制的说明、空阶段标记；图上文字互不重叠且不出框（真实字体下的 DOM 盒）；按步走与跳过空阶段、深链接到空帧；Auto（1× 每阶段 ≥3 秒、跳过空阶段、暂停稳定、末尾重播、手动步进即停）；对比模式的共享时钟与逐面板焦点；快捷键及其守卫；400 ms 写回与 20 次连续 seek（history 长度不变）；`view=3d`（一个 canvas、此时才请求 three.js、`touch-action: pan-y`、离开后 WebGL context 全部释放）；WebGL 失败回退到 2D 并提示；390×844 下 13 种机制无横向溢出、文字 ≥12px（含 SVG）、触控目标 ≥40px、Go deeper 全部展开后仍不溢出、从图上开始的触摸拖动能滚动页面；`reducedMotion: 'reduce'` 下图照常有连线、页面不会自己前进、没有 transition / animation、Auto 仍可用、选 3D 得到静态场景。
+  原先的 `scripts/architecture-repro.py`（Python Playwright，Chromium + WebKit）已删除：它断言的是「默认一个 canvas」的旧行为，现在由上面的脚本取代。WebKit 不再由脚本覆盖（Guide 的脚本同样只跑 Chromium）。
 
 发布沿用现有 `scripts/deploy.sh --web` 的 build → upload → 原子目录切换流程；无需后端迁移。脚本保留最近两个 `/var/www/llms-study.bak-*`，可按现有部署手册选择已验证备份回滚。发布内容以 Git commit 为准，使用独立 checkout 构建；工作区已有 Agent RL / Paper 等未提交改动保留。
 
@@ -295,8 +347,14 @@ python3 -m venv /tmp/architecture-qa
 - Attention 维度的命名复核（QA 第 1 轮后）：厂商原话——MiniMax M3.1 Flash（MSA）、Qwen4-35B-A3B（Gated DeltaNet / Qwen Sparse Attention）、Kimi K3.1 Pro（KDA / Gated DSA）、Mistral Large 4 的 DSA 与 YOCO（技术报告 §1、§3.2.2、§3.2.3）、两个 DeepSeek 条目的 sliding window。本目录的分类（界面标注 classified，说明中写明依据）——DeepSeek-V4.1-Flash-1017 的 CSA2 与 CED（config.json 与 V4.1-Flash@dba1be0a 逐字节相同，前代模型卡命名）、DeepSeek-V4-Flash-Vision-Exp 的 CSA / HCA（官方称 “DFlash attention”；Attention 字段与 V4-Flash@60d8d707 逐项相同，前代模型卡命名）、Mistral Large 4 的 MLA（报告只在初始设计中称 “Ragged MLA”；发布的 config 保留 kv_lora_rank 与 kv_a_proj_with_mqa / kv_b_proj）、Qwen3.8-27B 与 Nemotron 3.5 Super VL 的 GQA（按 Q / KV 头数归类）。
 - 2026-09-12 的 22 个 profile 未重读；重构前后由 `architectureModels.characterization.test.ts` 逐字段固定（厂商展示名除外，已统一为每个厂商一个名称）。
 
+### 实验室可读性改版验收记录（2026-12-07）
+
+- `npm run typecheck`、`npm run build` 通过；`npm test` 149 个文件 / 3,094 项通过。新增：`layout2d.test.ts`（13 种机制 × 48 帧 × 358 / 560 / 1100px × 三种 Head 焦点：不出界、不重叠、边的端点落在节点上、非回写边不向上、标签估算宽度不超框、竖线零相交、权重编码单调；另在 300–352px 复查）、`captions.test.ts`、`playback.test.ts`、`formulaFocus.test.ts`，以及 `shortcuts.test.ts` 的实验室键位。引擎与理论文本未改，`engine.test.ts` / `sceneGraph.test.ts` 原有断言不变。
+- `scripts/attention-lab-repro.mjs` 21 / 21（QA 第 1 轮后新增 3 步）、`scripts/attention-guide-repro.mjs` 35 / 35、`scripts/evolution-repro.mjs` 30 / 30，在 dev server（StrictMode）和生产构建的 `vite preview` 上各跑一遍。
+- 产物：实验室 chunk 126.5 kB（gzip 46.3 kB）+ CSS 26.6 kB；three.js 所在的 `TraceScene` chunk 562.2 kB（gzip 141.3 kB）只在 `view=3d` 时请求，默认不请求（脚本断言）。
+
 ### Attention Trace v2 验收（2026-09-13）
 
-详见 [逐机制核验与验收记录](attention-theory-audit.md)。生产构建来自仅包含本次 Attention 修正的独立 checkout。浏览器脚本支持 `--base https://llm-pro.cn --output output/playwright/attention-v2-production`，可用同一套检查核验生产页面。
+详见 [逐机制核验与验收记录](attention-theory-audit.md)。生产构建来自仅包含本次 Attention 修正的独立 checkout。当时的浏览器脚本（`scripts/architecture-repro.py`）已由 `scripts/attention-lab-repro.mjs` 取代；核验生产页面：`node scripts/attention-lab-repro.mjs https://llm-pro.cn`。
 
 连续拖动／快速单步先更新本地画面，停止变化 400 ms 后合并保存 frame 到 URL；机制、视图与 Head 切换同时保存当前位置。这样避免 WebKit 的 history 写入频率限制。浏览器验收包含 20 次连续快速 seek、最终 URL 和刷新恢复。

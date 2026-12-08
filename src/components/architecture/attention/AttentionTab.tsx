@@ -5,8 +5,8 @@ import { ATTENTION_MODES, GUIDE_PARAMS, LAB_PARAMS, hasOtherModeParams, resolveA
 import GuidedLesson from './GuidedLesson'
 import './attention.css'
 
-// The Lab (and with it three.js) is fetched only when the Lab is shown.
-const AttentionLab = lazy(() => import('../AttentionLab'))
+// The Lab is fetched only when the Lab is shown; three.js only when the Lab's 3D scene is asked for (`view=3d`).
+const AttentionLab = lazy(() => import('./lab/AttentionLab'))
 
 const OWN_PARAMS: Record<AttentionMode, readonly string[]> = { guide: GUIDE_PARAMS, lab: LAB_PARAMS }
 
@@ -21,7 +21,7 @@ function ownParams(params: URLSearchParams, mode: AttentionMode): URLSearchParam
 }
 
 /**
- * The Attention tab: a Guide | Lab switch, then the Guided lesson or the existing Lab.
+ * The Attention tab: a Guide | Lab switch, then the Guided lesson or the Lab.
  * Which one a URL shows is decided by `resolveAttentionRoute`; this component only keeps the URL honest:
  *   · in the Lab the URL always carries `mode=lab`, because the Lab rewrites `trace` / `frame` on its own and a
  *     Lab back at frame 0 would otherwise read as the bare tab (and bounce to the Guide on the next render);

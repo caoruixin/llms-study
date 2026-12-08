@@ -1,5 +1,5 @@
 /* Attention tab: Guide | Lab switch and the Guided lesson. Prefix: arch-attn-. Imported only by the lazy tab.
-   The Lab keeps its own stylesheet (architecture.css). Light theme only.
+   The Lab keeps its own stylesheet (lab/lab.css). Light theme only.
    Nothing here depends on motion: every state change is instant, and the few decorative transitions sit inside
    prefers-reduced-motion: no-preference at the end of the file.
    Every text size is 12px or larger and every control is at least 40px tall, on every breakpoint. */

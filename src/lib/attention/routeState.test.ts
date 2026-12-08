@@ -46,6 +46,8 @@ describe('attention route: Guide or Lab', () => {
     ['a mechanism the Lab does not know (it falls back to its default)', 'tab=attention&mechanism=nope', 'lab', 'lab-param'],
     ['compare alone', 'tab=attention&compare=mla', 'lab', 'lab-param'],
     ['view=2d', 'tab=attention&view=2d', 'lab', 'lab-param'],
+    ['view=3d (opt-in 3D scene)', 'tab=attention&view=3d', 'lab', 'lab-param'],
+    ['a mechanism in the 3D scene', 'tab=attention&mechanism=gqa&trace=2&frame=45&view=3d', 'lab', 'lab-param'],
     ['head', 'tab=attention&head=3', 'lab', 'lab-param'],
     ['head2', 'tab=attention&head2=1', 'lab', 'lab-param'],
     ['a Trace v2 frame without a mechanism', 'tab=attention&trace=2&frame=17', 'lab', 'lab-frame'],
@@ -84,6 +86,8 @@ describe('attention route: Guide or Lab', () => {
     '/#/architecture?tab=attention&mechanism=gdn&compare=kda&trace=2&frame=46',
     '/#/architecture?tab=attention&mechanism=csa2&trace=2&frame=44',
     '/#/architecture?tab=attention&mechanism=csa2&trace=2&frame=44&view=2d',
+    '/#/architecture?tab=attention&mechanism=csa2&trace=2&frame=44&view=3d',
+    '/#/architecture?tab=attention&mode=lab&mechanism=mha&trace=2&frame=45',
     '/#/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash',
     // …and the ones the browser regression scripts navigate to.
     '/#/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash&model=deepseek-v41-flash',
@@ -186,6 +190,7 @@ describe('link builders', () => {
     expect(labHref('mha', { frame: 45 })).toBe('/architecture?tab=attention&mode=lab&mechanism=mha&trace=2&frame=45')
     expect(labHref('gqa', { compare: 'mla', frame: 0, view: '2d', head: 1, head2: 2, from: 'beat:kv-compress' })).toBe('/architecture?tab=attention&mode=lab&mechanism=gqa&compare=mla&trace=2&frame=0&view=2d&head=1&head2=2&from=beat%3Akv-compress')
     expect(labHref(undefined, { frame: -1 })).toBe('/architecture?tab=attention&mode=lab')
+    expect(labHref('gqa', { frame: 45, view: '3d' })).toBe('/architecture?tab=attention&mode=lab&mechanism=gqa&trace=2&frame=45&view=3d')
     expect(route(queryOf(labHref())).mode).toBe('lab')
     expect(route(queryOf(labHref('mha', { frame: 0 }))).mode).toBe('lab')
   })

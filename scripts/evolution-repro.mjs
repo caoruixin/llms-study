@@ -3,7 +3,7 @@
 //   node scripts/evolution-repro.mjs [baseUrl] [--shots <dir>] [--headed]
 //   EVOLUTION_BASE=https://llm-pro.cn node scripts/evolution-repro.mjs
 //
-// The attention tab keeps its own script (scripts/architecture-repro.py). Selectors are data-testids.
+// The attention tab keeps its own scripts (attention-guide-repro.mjs, attention-lab-repro.mjs). Selectors are data-testids.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium } from 'playwright'

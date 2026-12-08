@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ARCHITECTURE_TABS, DEFAULT_EVOLUTION_STATE, MAX_COMPARE, TAB_PARAMS, attentionLabLink, evolutionLink, evolutionParams, paramsForTab, readEvolutionState, tabFromParams, type ArchitectureTab, type EvolutionState } from './architectureUrl'
+import { PHASES, TOKENS, TRACE_VERSION, frameFromUrl } from './attention/engine'
+import { LESSON_LAB_LINK } from './attention/lessonSteps'
+import { ARCHITECTURE_TABS, DEFAULT_EVOLUTION_STATE, LAB_LINK_FRAME, LAB_LINK_TRACE, MAX_COMPARE, TAB_PARAMS, attentionLabLink, evolutionLink, evolutionParams, paramsForTab, readEvolutionState, tabFromParams, type ArchitectureTab, type EvolutionState } from './architectureUrl'
 
 const q = (query: string) => new URLSearchParams(query)
 const out = (query: string, tab: ArchitectureTab, remembered?: string) => paramsForTab(q(query), tab, remembered === undefined ? undefined : q(remembered)).toString()
@@ -149,11 +151,19 @@ describe('evolution tab state', () => {
     expect(params.toString()).toBe('tab=evolution&models=a%2Cb&utm=1')
   })
 
-  it('builds attention-lab links with a mechanism and a source, and never a model param', () => {
-    expect(attentionLabLink('csa2', { from: 'deepseek-v41-flash' })).toBe('/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash')
-    expect(attentionLabLink('gqa', { compare: 'mla', from: 'beat:kv-compress' })).toBe('/architecture?tab=attention&mechanism=gqa&compare=mla&from=beat%3Akv-compress')
-    expect(attentionLabLink('mha')).toBe('/architecture?tab=attention&mechanism=mha')
+  it('builds attention-lab links with an explicit mechanism, a non-trivial frame and a source, and never a model param', () => {
+    expect(attentionLabLink('csa2', { from: 'deepseek-v41-flash' })).toBe('/architecture?tab=attention&mechanism=csa2&trace=2&frame=45&from=deepseek-v41-flash')
+    expect(attentionLabLink('gqa', { compare: 'mla', from: 'beat:kv-compress' })).toBe('/architecture?tab=attention&mechanism=gqa&compare=mla&trace=2&frame=45&from=beat%3Akv-compress')
+    expect(attentionLabLink('mha')).toBe('/architecture?tab=attention&mechanism=mha&trace=2&frame=45')
     expect(attentionLabLink('mha', { from: 'a' })).not.toContain('model=')
+    // The frame is restated in architectureUrl.ts; it must be the engine's trace version and a frame the Lab resolves as given.
+    expect(LAB_LINK_TRACE).toBe(TRACE_VERSION)
+    expect(frameFromUrl(String(LAB_LINK_FRAME), LAB_LINK_TRACE, 'mha')).toBe(LAB_LINK_FRAME)
+    expect(LAB_LINK_FRAME).toBe(LESSON_LAB_LINK.frame)
+    expect(LAB_LINK_FRAME % PHASES).toBe(3) // the fourth stage: Score (Predict for the recurrent mechanisms)
+    expect(Math.floor(LAB_LINK_FRAME / PHASES)).toBe(TOKENS.length - 1) // the last token: the whole sentence is in the cache
+    // The key order is the tab's canonical order, so a tab round trip does not reshuffle the link.
+    expect(paramsForTab(q(attentionLabLink('gqa', { compare: 'mla', from: 'a' }).split('?')[1]), 'attention').toString()).toBe(attentionLabLink('gqa', { compare: 'mla', from: 'a' }).split('?')[1])
   })
 })
 

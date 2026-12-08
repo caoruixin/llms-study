@@ -4,6 +4,7 @@
 //   1. `mode=guide|lab` wins.
 //   2. `lesson` present → Guide.
 //   3. any of `mechanism`, `compare`, `head`, `head2`, `view` present, or a `frame` that resolves to > 0 → Lab.
+//      (`view=3d` asks for the 3D scene; `view=2d` is the default renderer spelled out. Both mark a Lab link.)
 //   4. otherwise → Guide. This includes the bare tab and `trace=2&frame=0`, which is only what the Lab writes back
 //      for its own default state — a bookmark of it must land on the Guide.
 // Every link written before the Guide existed therefore still opens the Lab in the same state.
@@ -119,7 +120,8 @@ export interface LabLinkOptions {
   compare?: string
   /** Trace v2 frame (0…47). */
   frame?: number
-  view?: '2d'
+  /** `3d` opts into the three.js scene; `2d` is the default and is accepted as a no-op. */
+  view?: '2d' | '3d'
   head?: number
   head2?: number
   /** Context only: the catalog model or storyline beat the link was opened from. */

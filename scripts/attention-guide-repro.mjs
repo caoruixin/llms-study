@@ -6,7 +6,7 @@
 //
 // Every number checked on screen is compared with `buildLesson(LESSON_FIXTURE)` from src/lib/attention/lesson.ts,
 // loaded here through Vite's SSR loader (no second copy of the arithmetic in this script). The Lab's own
-// behaviour stays with scripts/architecture-repro.py; this script only checks that old links still reach it.
+// behaviour is covered by scripts/attention-lab-repro.mjs; this script only checks that old links still reach it.
 import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -523,21 +523,19 @@ async function desktop(browser, label, options) {
     // Links from before Trace v2: five stages per token, migrated by token and meaning.
     await goto('tab=attention&mechanism=mha&frame=37'); await lab(); await primary('mha'); await position('46 / 48'); await eq(() => params().get('frame'), '45', 'migrated frame'); await eq(() => params().get('trace'), '2', 'trace')
     await goto('tab=attention&frame=37'); await lab(); await primary('gqa'); await position('46 / 48')
-    await goto('tab=attention&view=2d'); await lab(); await check(() => page.getByTestId('fallback-scene').isVisible(), '2D view'); await eq(() => page.locator('canvas').count(), 0, 'no canvas in the 2D view')
-    // Turning the 2D view off removes the only Lab-only param the link had; the user stays in the Lab.
+    // `view=2d` is now the default renderer spelled out: the 2D diagram, for everyone, with no canvas.
+    await goto('tab=attention&view=2d'); await lab(); await check(() => page.locator('svg[data-testid="scene-gqa"]').isVisible(), '2D diagram'); await eq(() => page.locator('canvas').count(), 0, 'no canvas in the 2D view')
+    // Picking "2D diagram" removes the only Lab-only param the link had; the user stays in the Lab.
     await eq(() => params().get('frame'), '0', 'the Lab wrote its frame'); await eq(() => params().get('view'), '2d', 'view is kept')
-    // (With Reduce Motion on the Lab keeps its 2D view and disables this toggle.)
-    if (await page.getByRole('button', { name: '2D step view', exact: true }).isEnabled()) {
-      await page.getByRole('button', { name: '2D step view', exact: true }).click()
-      await eq(() => params().get('view'), null, 'view removed'); await eq(mode, 'lab', 'still the Lab without any Lab-only param')
-    }
+    await page.locator('[data-testid="lab-view"] [data-view="2d"]').click()
+    await eq(() => params().get('view'), null, 'view removed'); await eq(mode, 'lab', 'still the Lab without any Lab-only param')
     await goto('tab=attention&mechanism=mha&head=3'); await lab(); await eq(() => page.getByLabel('Inspect MHA Q Head').inputValue(), '3', 'head focus')
     await goto('tab=attention&head=2'); await lab(); await eq(() => page.getByLabel('Inspect GQA Q Head').inputValue(), '2', 'head focus without a mechanism')
     // Every attention link in docs/architecture-lab.md.
     await goto('tab=attention&mechanism=gqa&compare=mla&trace=2&frame=45'); await lab(); await primary('gqa'); await position('46 / 48'); await eq(() => page.locator('.arch-lab-panel').count(), 2, 'two panels')
     await goto('tab=attention&mechanism=gdn&compare=kda&trace=2&frame=46'); await lab(); await primary('gdn'); await position('47 / 48')
     await goto('tab=attention&mechanism=csa2&trace=2&frame=44'); await lab(); await primary('csa2'); await position('45 / 48')
-    await goto('tab=attention&mechanism=csa2&trace=2&frame=44&view=2d'); await lab(); await check(() => page.getByTestId('fallback-scene').isVisible(), '2D view')
+    await goto('tab=attention&mechanism=csa2&trace=2&frame=44&view=2d'); await lab(); await check(() => page.locator('svg[data-testid="scene-csa2"]').isVisible(), '2D diagram')
     // A Lab that seeks back to its first frame stays a Lab.
     await goto('tab=attention&trace=2&frame=17'); await lab(); await position('18 / 48')
     await page.getByLabel('Trace position', { exact: true }).fill('0'); await position('1 / 48')
@@ -548,11 +546,9 @@ async function desktop(browser, label, options) {
     await page.getByLabel('Trace position', { exact: true }).fill('9')
     await page.evaluate(() => { location.hash = '/architecture?tab=attention&mechanism=mha&frame=32' })
     await primary('mha'); await eq(() => params().get('mode'), 'lab', 'mode named'); await eq(mode, 'lab', 'Lab')
-    // The frame itself is only checked on a production build. Under the dev server React StrictMode renders twice,
-    // and the Lab's render-time playhead sync (AttentionLab.tsx, unchanged here) is lost on the second pass — the
-    // committed code before the Guide existed behaves the same way in dev.
-    if (await page.evaluate(() => !document.querySelector('script[src*="@vite/client"]'))) { await position('40 / 48'); await eq(() => params().get('frame'), '39', 'migrated frame') }
-    else console.log('      (dev server: skipped the in-page legacy frame check, see the comment in the script)')
+    // The playhead follows the link on the dev server too: the Lab's URL reconciliation is pure under React
+    // StrictMode's double render (lab/useLabPlayback.ts).
+    await position('40 / 48'); await eq(() => params().get('frame'), '39', 'migrated frame')
     // …and the bare bookmark followed the same way goes to the Guide.
     await page.evaluate(() => { location.hash = '/architecture?tab=attention&trace=2&frame=0' })
     await eq(mode, 'guide', 'the bookmark opens the Guide'); await eq(query, 'tab=attention', 'with a clean URL')
