@@ -8,8 +8,9 @@ export const DEFAULT_ARCHITECTURE_TAB: ArchitectureTab = 'transformer'
 
 export const TAB_PARAMS: Record<ArchitectureTab, readonly string[]> = {
   transformer: [],
-  // `model`: the open profile; `models`: up to three profiles being compared.
-  evolution: ['model', 'models'],
+  // `model`: the selected profile; `models`: up to three profiles being compared; `evo`: map | list view;
+  // `cmp`: the comparison sheet is open; `beat`: the active storyline beat; `vendor` / `feature`: list filters.
+  evolution: ['model', 'models', 'evo', 'cmp', 'beat', 'vendor', 'feature'],
   // `from`: the catalog profile a mechanism link was opened from (context only; it does not open a card).
   attention: ['mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'],
   pricing: [],
@@ -37,4 +38,92 @@ export function paramsForTab(params: URLSearchParams, tab: ArchitectureTab, reme
     if (value !== null && value !== '') next.set(key, value)
   }
   return next
+}
+
+// ── Evolution tab state ────────────────────────────────────────────────────────────────────────────────────────
+export const EVOLUTION_VIEWS = ['map', 'list'] as const
+export type EvolutionView = (typeof EVOLUTION_VIEWS)[number]
+export const MAX_COMPARE = 3
+
+export interface EvolutionState {
+  view: EvolutionView
+  /** The selected model (its dossier is shown). */
+  model: string | null
+  /** Models picked for comparison, at most MAX_COMPARE. */
+  compare: string[]
+  /** The comparison sheet is open. Only ever true with two or more models. */
+  compareOpen: boolean
+  beat: string | null
+  vendor: string | null
+  feature: string | null
+}
+
+/** The ids a URL may refer to. Anything else in the URL is ignored, never trusted. */
+export interface EvolutionKnown {
+  models: Iterable<string>
+  beats: Iterable<string>
+  vendors: Iterable<string>
+  features: Iterable<string>
+}
+
+export const DEFAULT_EVOLUTION_STATE: EvolutionState = { view: 'map', model: null, compare: [], compareOpen: false, beat: null, vendor: null, feature: null }
+
+/**
+ * Reads the evolution tab's state from the query. Unknown ids are dropped.
+ * Links written before the `evo` param existed keep their meaning:
+ *   · `models=a,b` (two or more valid ids, no `evo`) → the list view with the comparison sheet open;
+ *   · `model=a` alone (no `evo`) → the map with that model selected.
+ */
+export function readEvolutionState(params: URLSearchParams, known: EvolutionKnown): EvolutionState {
+  const models = new Set(known.models)
+  const pick = (key: string, allowed: Iterable<string>) => {
+    const value = params.get(key)
+    return value !== null && new Set(allowed).has(value) ? value : null
+  }
+  const compare = [...new Set((params.get('models') ?? '').split(',').map(id => id.trim()))].filter(id => models.has(id)).slice(0, MAX_COMPARE)
+  const requested = params.get('evo')
+  const explicit = (EVOLUTION_VIEWS as readonly string[]).includes(requested ?? '') ? (requested as EvolutionView) : null
+  const comparable = compare.length >= 2
+  return {
+    view: explicit ?? (comparable ? 'list' : 'map'),
+    model: pick('model', models),
+    compare,
+    compareOpen: comparable && (explicit ? params.get('cmp') === '1' : true),
+    beat: pick('beat', known.beats),
+    vendor: pick('vendor', known.vendors),
+    feature: pick('feature', known.features),
+  }
+}
+
+/**
+ * The query for a state, in `TAB_PARAMS.evolution` order. `evo` is written whenever leaving it out would change the
+ * meaning under the legacy rules (list view, or two or more compared models), so every state round-trips.
+ */
+export function evolutionParams(state: EvolutionState): URLSearchParams {
+  const next = new URLSearchParams()
+  next.set('tab', 'evolution')
+  const compare = state.compare.slice(0, MAX_COMPARE)
+  if (state.model) next.set('model', state.model)
+  if (compare.length) next.set('models', compare.join(','))
+  if (state.view === 'list' || compare.length >= 2) next.set('evo', state.view)
+  if (state.compareOpen && compare.length >= 2) next.set('cmp', '1')
+  if (state.beat) next.set('beat', state.beat)
+  if (state.vendor) next.set('vendor', state.vendor)
+  if (state.feature) next.set('feature', state.feature)
+  return next
+}
+
+/** Router path (inside the HashRouter) for an evolution state. */
+export function evolutionLink(state: Partial<EvolutionState> = {}): string {
+  return `/architecture?${evolutionParams({ ...DEFAULT_EVOLUTION_STATE, ...state }).toString()}`
+}
+
+/** Router path into the Attention lab from the evolution tab. `from` is context only (a model id or `beat:<id>`). */
+export function attentionLabLink(mechanism: string, options: { compare?: string; from?: string } = {}): string {
+  const next = new URLSearchParams()
+  next.set('tab', 'attention')
+  next.set('mechanism', mechanism)
+  if (options.compare) next.set('compare', options.compare)
+  if (options.from) next.set('from', options.from)
+  return `/architecture?${next.toString()}`
 }

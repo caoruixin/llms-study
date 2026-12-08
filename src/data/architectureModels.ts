@@ -3,6 +3,7 @@ import { MODELS } from './models'
 import { TERMS } from './architectureTerms'
 import { ARCHITECTURE_AXES, type ArchitectureChange, type ArchitectureModel, type AxisId, type BenchmarkEvidence, type MechanismId, type SourceRef, type TermId, type UnprofiledRelease } from './architectureTypes'
 import { vendorOfFamily, type FamilyId } from './architectureVendors'
+import { AXIS_DELTAS, MODEL_MAP_META, MODEL_STORIES } from './architectureStories'
 
 // CATALOG_VERIFIED_ON is the date of the newest verification pass, not a claim about every entry: each profile
 // carries its own `verifiedOn`. The 22 profiles of snapshot 2026-09-12.1 were NOT re-read afterwards and keep that date.
@@ -18,16 +19,33 @@ const makeAuthoring = (verifiedOn: string) => ({
   source: (url: string, title = 'Official model card', locator = 'Architecture / Model Overview / Evaluation Results', id = 'card'): SourceRef => ({ id, url, title, locator, verifiedOn }),
   fresh: (m: Authored): ArchitectureModel => ({ ...m, ...vendorFields(m.family), verifiedOn, changes: axes(m.changes) }),
 })
+// The sentences the authoring helpers put on EVERY model they build. They are generic reading hints, not facts about
+// a model, so the UI shows the per-axis `readingHint` once instead and renders an implication only when it is
+// model-specific (see `specificImplication`). The stored strings are unchanged.
+const GENERIC = {
+  undisclosed: '不根据同族名称推断配置。',
+  dense: '权重存储与激活计算规模接近。',
+  rope: '长上下文范围仍以各 checkpoint 的配置和验证为准。',
+  rms: '沿深度传播表征；不代表跨层共享 KV。',
+  decoder: 'Prefill 与 Decode 复用同一主干，计算组织方式不同。',
+  input: 'Embedding 参数与每请求 KV Cache 分别记账。',
+  mtp: '区分训练时的预测目标与推理时的 draft / verify 加速。',
+  attention: '区分存储量、主 Attention 读取量和额外状态。',
+  moe: 'Active parameters 不等于权重存储规模；还需考虑专家通信。',
+} as const
+export const GENERIC_IMPLICATIONS: ReadonlySet<string> = new Set(Object.values(GENERIC))
+/** The implication of an axis when it says something about THIS model; `null` for the helper boilerplate. */
+export function specificImplication(c: ArchitectureChange): string | null { return c.disclosed && !GENERIC_IMPLICATIONS.has(c.implication) ? c.implication : null }
 function change(axis: AxisId, label: string, explanation: string, implication: string, terms: TermId[] = [], sourceIds = ['card']): ArchitectureChange {
   return { axis, label, explanation, implication, terms, sourceIds, disclosed: true }
 }
-const axes = (items: ArchitectureChange[]): ArchitectureChange[] => ARCHITECTURE_AXES.map(a => items.find(c => c.axis === a.id) ?? { axis: a.id, label: 'Not disclosed', explanation: '本次核验的官方资料未明确披露此项。', implication: '不根据同族名称推断配置。', terms: [], sourceIds: [], disclosed: false })
-const dense = (label = 'Dense FFN') => change('ffn', label, '每 token 执行完整 Dense FFN。', '权重存储与激活计算规模接近。')
-const rope = () => change('position', 'RoPE', '以旋转形式编码 Q/K 的位置信息。', '长上下文范围仍以各 checkpoint 的配置和验证为准。', ['rope'])
-const rms = () => change('residual', 'Pre-Norm · RMSNorm', '在子层输入做 RMSNorm，并保留 residual connection。', '沿深度传播表征；不代表跨层共享 KV。')
-const decoder = (description = 'Causal Decoder-only Transformer') => change('topology', 'Decoder-only', description, 'Prefill 与 Decode 复用同一主干，计算组织方式不同。')
-const input = (vision = false) => change('input', vision ? 'Token Embedding + Vision Encoder' : 'Token Embedding', vision ? '视觉编码器将图像转换为模型可处理的表征。' : 'Token ID 查表得到输入表征。', 'Embedding 参数与每请求 KV Cache 分别记账。')
-const mtp = (text = 'MTP 训练目标；推理是否启用草稿头取决于 Runtime。') => change('decoding', 'MTP · Multi-token Prediction', text, '区分训练时的预测目标与推理时的 draft / verify 加速。', ['mtp'])
+const axes = (items: ArchitectureChange[]): ArchitectureChange[] => ARCHITECTURE_AXES.map(a => items.find(c => c.axis === a.id) ?? { axis: a.id, label: 'Not disclosed', explanation: '本次核验的官方资料未明确披露此项。', implication: GENERIC.undisclosed, terms: [], sourceIds: [], disclosed: false })
+const dense = (label = 'Dense FFN') => change('ffn', label, '每 token 执行完整 Dense FFN。', GENERIC.dense)
+const rope = () => change('position', 'RoPE', '以旋转形式编码 Q/K 的位置信息。', GENERIC.rope, ['rope'])
+const rms = () => change('residual', 'Pre-Norm · RMSNorm', '在子层输入做 RMSNorm，并保留 residual connection。', GENERIC.rms)
+const decoder = (description = 'Causal Decoder-only Transformer') => change('topology', 'Decoder-only', description, GENERIC.decoder)
+const input = (vision = false) => change('input', vision ? 'Token Embedding + Vision Encoder' : 'Token Embedding', vision ? '视觉编码器将图像转换为模型可处理的表征。' : 'Token ID 查表得到输入表征。', GENERIC.input)
+const mtp = (text = 'MTP 训练目标；推理是否启用草稿头取决于 Runtime。') => change('decoding', 'MTP · Multi-token Prediction', text, GENERIC.mtp, ['mtp'])
 const evidence = (id: string, metric: string, value: number, unit: string, baseline: string, conditions: string, kind: BenchmarkEvidence['kind'] = 'model', baselineValue?: number, sourceId = 'card'): BenchmarkEvidence => ({ id, metric, value, unit, baseline, conditions, kind, baselineValue, sourceId, locator: `${metric} · Architecture / benchmark table` })
 const topology = (items: [string, string, TermId?][]): ArchitectureModel['topology'] => items.map(([label, detail, term]) => ({ label, detail, term }))
 const defaultTopology = (mechanisms: MechanismId[], moe: boolean): ArchitectureModel['topology'] => topology([
@@ -36,8 +54,8 @@ const defaultTopology = (mechanisms: MechanismId[], moe: boolean): ArchitectureM
   [moe ? 'MoE' : 'FFN', moe ? 'Sparse expert routing' : 'Dense feed-forward', moe ? 'moe' : undefined],
   ['Residual → Repeat', '沿 Layer depth 传递表征'], ['LM Head', 'Next-token logits'],
 ])
-const attention = (ids: MechanismId[], detail?: string) => change('attention', ids.map(x => TERMS[x].short).join(' + '), detail ?? ids.map(x => TERMS[x].explanation).join(' '), '区分存储量、主 Attention 读取量和额外状态。', ids)
-const moe = (description: string) => change('ffn', 'MoE · Expert Routing', description, 'Active parameters 不等于权重存储规模；还需考虑专家通信。', ['moe'])
+const attention = (ids: MechanismId[], detail?: string) => change('attention', ids.map(x => TERMS[x].short).join(' + '), detail ?? ids.map(x => TERMS[x].explanation).join(' '), GENERIC.attention, ids)
+const moe = (description: string) => change('ffn', 'MoE · Expert Routing', description, GENERIC.moe, ['moe'])
 // Re-points a helper-built axis at the sources that actually back it (helpers default to the model card).
 const cite = (c: ArchitectureChange, ...sourceIds: string[]): ArchitectureChange => ({ ...c, sourceIds })
 // Marks terms that are this catalog's classification rather than a name the vendor uses for the model.
@@ -316,7 +334,12 @@ function freezeProfile(m: ArchitectureModel): ArchitectureModel {
   const date = datedSources[m.id]
   const sources = date ? [...m.sources, source(date[0], 'Release / version date', date[1], 'release-date')] : m.sources
   if (m.id === 'glm-53') sources.push(source(hf('zai-org/GLM-5.3/blob/main/LICENSE'), 'Official weights license', 'GLM-5.3 License', 'license'))
+  const meta = MODEL_MAP_META[m.id]
+  const deltas = AXIS_DELTAS[m.id]
   return { ...m, weightsRevision: verified?.revision,
+    // Presentation-only joins (story, short map label, edge kind, reviewed axis deltas); the entry's facts are untouched.
+    story: MODEL_STORIES[m.id], mapLabel: meta?.mapLabel, predecessorKind: m.predecessorId ? meta?.predecessorKind ?? 'successor' : undefined,
+    changes: deltas ? m.changes.map(c => (deltas[c.axis] ? { ...c, delta: deltas[c.axis] } : c)) : m.changes,
     // An authored note wins; the generic notes below only fill the gap.
     releaseNote: m.releaseNote ?? (m.id === 'kimi-k3' ? '首次公布 2026-07-16；完整权重 2026-07-27。' : m.id === 'mistral-medium-35' ? '使用官方 model-version date 2026-04-28；Vibe 发布文章日期为 2026-05-22。' : m.released.length === 7 ? '按官方发布月份记录；不将仓库创建或最后更新日期当作发布日。' : undefined),
     sources: sources.map(s => {

@@ -11,16 +11,32 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-- 模型目录：`/#/architecture?tab=evolution`
-- 阶段参数示例：`/#/architecture?tab=evolution&model=deepseek-v41-flash`
-- 模型对比：`/#/architecture?tab=evolution&models=deepseek-v41-flash,qwen38-flash-next`
+- 演进图（默认视图）：`/#/architecture?tab=evolution`
+- 选中一个模型并显示档案：`/#/architecture?tab=evolution&model=deepseek-v41-flash`
+- 模型对比（列表视图 + 对比面板）：`/#/architecture?tab=evolution&models=deepseek-v41-flash,qwen38-flash-next`
+- 故事线第 4 步：`/#/architecture?tab=evolution&beat=sparse-read`
+- 目录列表并筛选：`/#/architecture?tab=evolution&evo=list&vendor=qwen&feature=gdn`
 - Head Sharing / Latent KV：`/#/architecture?tab=attention&mechanism=gqa&compare=mla&trace=2&frame=45`
 - Recurrent State：`/#/architecture?tab=attention&mechanism=gdn&compare=kda&trace=2&frame=46`
 - Cross-layer sharing：`/#/architecture?tab=attention&mechanism=csa2&trace=2&frame=44`
 - 强制二维：追加 `&view=2d`
 - 从模型卡进入机制：`/#/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash`
 
-`tab`、`model`、`models`（最多 3 个）、`mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view` 和 `from` 写入 hash 路由的 query，刷新和复制链接可恢复。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`：evolution 拥有 `model` / `models`，attention 拥有其余各项）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态。模型卡上的机制链接带 `from=<modelId>`（仅表示来源，不会展开卡片），不再把 `model` 带进 Attention tab。搜索与厂商筛选属于当前浏览状态。Trace v2 使用 8 × 6 = 48 帧；不含 `trace=2` 的旧链接按原 token 与操作语义迁移（例如原 MHA frame=37 → v2 frame=45）。`head` / `head2` 缺省为 All Heads；指定 0–3 只改变强调。播放中每次只推进一个计算阶段；回放从同一固定轨迹读取，不累计浮点误差。播放控件组聚焦后，Space 播放／暂停，左右箭头单步；滑块、原生 select、折叠卡片与二维选择器可通过键盘操作。
+`tab`、演进页的 `model` / `models` / `evo` / `cmp` / `beat` / `vendor` / `feature`，以及 Attention 页的 `mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view` 和 `from` 写入 hash 路由的 query，刷新和复制链接可恢复。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态（包括演进页的视图与故事节拍）。机制链接带 `from=<modelId>`（仅表示来源），不把 `model` 带进 Attention tab。
+
+演进页的参数（`readEvolutionState` / `evolutionParams` / `evolutionLink`，未知 id 一律忽略）：
+
+| 参数 | 取值 | 含义 |
+| --- | --- | --- |
+| `evo` | `map`（默认）\| `list` | 演进图，或可搜索 / 筛选的目录列表 |
+| `model` | 模型 id | 选中的模型：演进图下方显示档案，列表里就地展开 |
+| `models` | 逗号分隔，最多 3 个 | 加入对比托盘的模型 |
+| `cmp` | `1` | 对比面板（原生 `<dialog>`）已打开；由页面打开时会 push 一条历史，所以浏览器 Back 即关闭 |
+| `beat` | `baseline` \| `moe` \| `kv-compress` \| `sparse-read` \| `shared-history` \| `fixed-state` \| `beyond-attention` | 当前的故事节拍 |
+| `vendor` | `VendorId` | 列表的 Provider 筛选 |
+| `feature` | `TermId` | 列表的 Architecture feature 筛选（只列目录里实际用到的术语，带计数） |
+
+旧链接保持原意：没有 `evo` 且 `models` 含两个及以上有效 id → 列表视图并打开对比面板；没有 `evo` 只有 `model` → 演进图并选中该模型。因此页面只在省略会改变含义时才写 `evo`（列表视图，或已选两个以上对比模型）。搜索文字、列表的排序方式与 Baseline 选择属于当前浏览状态，不进 URL。Trace v2 使用 8 × 6 = 48 帧；不含 `trace=2` 的旧链接按原 token 与操作语义迁移（例如原 MHA frame=37 → v2 frame=45）。`head` / `head2` 缺省为 All Heads；指定 0–3 只改变强调。播放中每次只推进一个计算阶段；回放从同一固定轨迹读取，不累计浮点误差。播放控件组聚焦后，Space 播放／暂停，左右箭头单步；滑块、原生 select、折叠卡片与二维选择器可通过键盘操作。
 
 ## 数据与渲染边界
 
@@ -32,12 +48,19 @@ npm run dev -- --host 127.0.0.1
 | `src/data/architectureRevisions.ts` | 官方仓库 revision、核验日期及权重分片存在性 |
 | `scripts/architecture-revisions.mjs` | 只读脚本：查询 HF API，打印仓库是否存在、sha、lastModified、licence tag、gated、顶层文件与提交历史 |
 | `src/lib/architectureUrl.ts` | 各 tab 拥有的 query 参数（`TAB_PARAMS`）与切换 tab 时的参数裁剪 / 恢复（`paramsForTab`） |
-| `src/data/architectureTerms.ts` | 全站共用的英文术语与中文解释 |
+| `src/data/architectureTerms.ts` | 全站共用的英文术语与中文解释（`TERMS`）、术语的一句大白话（`TERM_PLAIN`）、基础概念（`CONCEPTS`，独立的 `ConceptId`，不进入 feature 筛选） |
+| `src/data/architectureStories.ts` | 给学习者看的那一层：每个模型的 `MODEL_STORIES`（what / why / caveat / headline）、`MODEL_MAP_META`（`mapLabel`、`predecessorKind`）、`AXIS_DELTAS`（对术语集合差异的人工覆盖）；由 `architectureModels.ts` 并入条目 |
+| `src/data/evolutionStoryline.ts` | 七个故事节拍 `STORY_BEATS` |
+| `src/lib/evolution/axisDiff.ts` | 八个维度相对基线的差异（按术语集合 + `delta` 覆盖）、节点徽标 `headlineBadges` / `headlineTerms`、`termFirstSeen` |
+| `src/lib/evolution/timelineLayout.ts` | 演进图布局：厂商泳道、按季度分段的时间轴、标签错行与防重叠、连线、键盘邻居；`releaseDate.ts` 处理 `YYYY-MM` / `YYYY-MM-DD` |
+| `src/lib/evolution/storyline.ts` · `lineage.ts` · `compareRows.ts` · `parameterFacts.ts` · `catalogText.ts` · `catalogKnown.ts` | 节拍解析、谱系链（`lineageOf` → 主链 + 分支）、对比面板的行、只列已披露口径的参数格、叙事文字的数字与跨条目引用校验、URL 允许引用的 id |
+| `src/components/evolution/*` | `EvolutionMap`、`StorylineRail`、`ModelDossier`（`LineageStrip` / `AxisDiffList` / `ArchitectureStrip` / `ParameterFacts` / `ProvenanceDisclosure`）、`CatalogList`、`CompareTray`、`CompareSheet`、`evolution.css`（前缀 `arch-evo-`） |
+| `src/components/architecture/Term.tsx` | `Term` / `Concept`（带虚线下划线的按钮 + 弹出解释，portal 到 `<body>` 或所在的 `<dialog>`）、纯文本的 `TermLabel`、`Glossary`（先基础概念，后架构机制） |
 | `src/lib/attention/engine.ts` | 确定性的投影、选择、Softmax、输出、缓存记账和 State 轨迹 |
 | `src/lib/attention/sceneGraph.ts` | 将本阶段轨迹转换为带对象 ID 的语义节点和有效路径，不重新计算 Attention |
 | `src/data/attentionTheory.ts` | 13 种机制的官方章节、已实现过程、省略项和教学公式 |
 | `src/lib/kdaEngine.ts` | 已有 GDN / KDA 数值核；实验室复用其中的状态更新函数 |
-| `src/components/ModelEvolution.tsx` | 模型搜索、筛选、卡片、基线与多模型比较 |
+| `src/components/ModelEvolution.tsx` | 演进页的编排层：状态全部来自 URL（`readEvolutionState`），组合 `src/components/evolution/*` |
 | `src/components/architecture/AttentionLab.tsx` | 共享时间轴、数值解释、二维回退与状态增长图 |
 | `src/components/architecture/TraceScene.tsx` | Three.js 场景、OrbitControls、raycast 选择和资源释放 |
 | `src/data/attention.ts` | 13 种机制的速查表与实验室入口 |
@@ -49,6 +72,20 @@ npm run dev -- --host 127.0.0.1
 Three.js 仅在 Attention tab 的 3D 视图首次加载。每次更新释放旧 geometry、material；卸载清理 RAF、ResizeObserver、DOM listeners、OrbitControls、WebGLRenderer 与 context。浏览器后台暂停播放。`prefers-reduced-motion`、初始化失败、context lost 使用同一语义图的二维界面。标签为屏幕空间 DOM，默认相机适配场景，手机纵向对照。
 
 旧 `ModelSpec` / `KVSpec` API 保持兼容。目录用 `legacyModelId` 引用旧条目；V4.1、Qwen3.8 等复杂架构不会自动进入旧显存计算器。修正原始 Llama 3 的 8K context 和 DeepSeek V3 的权重许可证，不改变旧计算器公式。
+
+## 演进页的叙事数据
+
+演进页自上而下是：故事线 → 演进图 → 模型档案 → 目录列表（次要视图）→ 术语表。条目里的事实（`architectureModels.ts`）不为展示而改写；给学习者看的文字和判断都放在 `architectureStories.ts` / `evolutionStoryline.ts`，由测试约束。
+
+- **`story`（`MODEL_STORIES[id]`）**：`what` 改了什么、`why` 为什么重要，各 1–2 句大白话中文，先讲正面内容；`caveat` 最多一行。story 只说**它自己的条目**说过的话，只能出现该条目已经写明的数字；不写价格与售前话术，不写行业史式的概括（「成为常规做法」「关键一步」），不写任何排名或先后（「首创 / first / 最早 / 率先」）。提到别的模型只能写成明确的目录关系（「目录里 X 以它为对照基线」「目录里的 X 条目记录的是…」），用目录名或 `mapLabel`，且对方必须是它的上一代、直接下一代或同厂商条目。`headline`（最多 2 个 `TermId`）可覆盖节点徽标。测试：每个模型都有 story；每个数字都能在该条目原文里找到；禁用词表；跨条目引用的关系检查，外加一张已复核的引用清单（新增引用时要更新）。
+- **谱系条（档案顶部的 “Lineage · 这条线”）**：由 `lineageOf(id, models)` 计算，不需要额外数据——沿 `predecessorId` 回到根，再沿下一代往前；有多个下一代时主链优先走 `successor`，其次走后续更长的那一支，其余列为 “Also from X” 分支。每一步显示与演进图相同的徽标，非 `successor` 的箭头画虚线并标 variant / new base / refresh。
+- **`mapLabel`**：演进图节点上的一行短名（同一厂商内唯一）。
+- **`predecessorKind`**：`predecessorId` 是对照基线，不一定是真正的传承。按条目原话填：`successor`（同一条线的下一代，实线）、`variant`（同架构的另一规格或模态）、`new-base`（重新设计的基座，只是拿旧型号对照）、`refresh`（同架构、新权重）；后三种画虚线。缺省 `successor`。
+- **差异与 `delta`（`AXIS_DELTAS[id][axis]`）**：八个维度的状态由 `diffAxes` 按**术语集合**计算，不比较 label 文字——label 是自由文本，会把「DSA + IndexShare · inherited」或每一条训练说明都算成变化。规则：本条目未披露 → `undisclosed`；基线未披露而本条目披露 → `no-baseline`（不声称「新增」）；本维度出现了基线**任何维度**都没有的术语 → `new`；否则基线该维度的术语在本条目里完全不再出现 → `changed`（界面写作 “no longer listed · 不再列出”，不等于已证实移除）；其余 → `same`（机制相同，规模数字可能不同）。术语集合会误判时写一条 `delta`：`status`、可选的 `badge`（没有 `TermId` 的变化，如 `IndexShare`、`Vision`）、可选的 `introduced` / `removed`、必填的一句 `note`。`delta` 只在**默认基线**（有上一代就是上一代，否则是经典 Transformer）下生效。对照经典 Transformer 时另有一条固定规则：没有术语的维度，label 与经典基线相同或在 `CLASSIC_SAME_LABELS` 里算 `same`，否则 `changed`；训练维度一律 `no-baseline`。`axisDiff.test.ts` 把每一条上一代连线（17 条）和每个模型对经典基线（30 行）的结果逐维度钉住，新增或修改条目后要重新核对并更新那两张表。
+- **节点徽标**：按 Attention > Residual > Embedding > FFN > Decoding > Architecture > Position 的顺序取最多两个（新增术语写 `+TERM`，`delta.badge` 写 `+` 或 `~`）。训练维度不出徽标：只有训练变了的模型显示「仅更新」（`variant` 显示「同架构」）。
+- **故事节拍（`STORY_BEATS`）**：`id`、英文 `english` 与中文 `title`、`problem` / `idea` / `tradeoff`（合计 2–3 句）、`terms`（用到这些术语的其他模型浅色高亮）、`exemplarIds`（代表模型，强高亮，按阅读顺序）、`startId`（必须在 `exemplarIds` 里）、可选 `lab`（进入 Attention 实验室的 `mechanism` / `compare`）。文字只能用代表模型条目里已有的数字；它是教学叙事，不是因果证明，界面上有这句标注。
+- **「New」标记**：发布距 `CATALOG_VERIFIED_ON` 不超过 90 天。只确定月份的发布画在月中、显示为月份，同月条目共用同一个 x，不暗示先后。
+- **通用提示**：`ARCHITECTURE_AXES[].readingHint` 是每个维度的一句通用读法，在档案里每个维度出现一次。辅助函数给每个模型写入的相同句子（`GENERIC_IMPLICATIONS`）不再逐模型显示；`specificImplication()` 只返回模型特有的说明。条目里存的字符串没有改动。
 
 ## 证据维护
 
@@ -134,12 +171,24 @@ Lookup memory 为独立权重估算 `parameters × assumed_bits / 8`，不随请
 
 ```bash
 npm run typecheck
-npx vitest run src/data/architectureModels.test.ts src/data/architectureModels.characterization.test.ts src/data/architectureVendors.test.ts src/lib/architectureUrl.test.ts src/lib/attention/engine.test.ts src/lib/attention/sceneGraph.test.ts
+npx vitest run src/data src/lib/evolution src/lib/architectureUrl.test.ts src/components/architecture/Term.test.ts src/lib/attention/engine.test.ts src/lib/attention/sceneGraph.test.ts
 npm test
 npm run build
 ```
 
-UI 验收使用 Python Playwright 1.52（与仓库既有浏览器版本一致）：
+浏览器回归分成两个脚本：
+
+- **演进页**：`scripts/evolution-repro.mjs`（Node Playwright，仓库已固定 1.52，只跑 Chromium）。
+
+  ```bash
+  # 先运行 npm run dev；默认 http://localhost:5173，也可传入地址或设 EVOLUTION_BASE
+  node scripts/evolution-repro.mjs [baseUrl] [--shots <截图目录>]
+  ```
+
+  覆盖：默认演进图（30 个节点、17 条连线、标签不重叠不截断、文字 ≥12px）、选中节点 → 底部提示行与档案（段落顺序、状态徽标、折叠的「N axes unchanged」、默认收起的 Evidence & sources、Baseline 切换）、谱系条（链的顺序与徽标、分支、当前项 `aria-current`、点击切换模型且保留视图与节拍、无谱系的提示）、键盘导航（方向键 / Home / End / Enter / Space / Esc 与 roving tabindex）、故事节拍高亮与 Prev / Next、旧链接（`model=`、`models=a,b`）与未知 id、列表视图的搜索与写入 URL 的 vendor / feature 筛选、0 结果、按厂商分组、对比托盘 → 面板 → Esc / Back 关闭、只看差异、Term 弹层（打开 / Esc / 焦点归还 / 对话框内）、机制链接进入 Attention tab（带 `mechanism` + `from`、不带 `model`）与 tab 往返恢复 `evo` / `beat`、900px 下图在自己的盒子里横向滚动且泳道表头吸附、390×844 两个视图无横向溢出（紧凑圆点图、触控目标 ≥40px、托盘在底部 tab 栏之上、对比面板按维度堆叠、Term 底部抽屉），以及 `reducedMotion: 'reduce'` 下整套桌面流程重跑一遍。脚本里的断言都轮询等待：URL 状态由 React Router 放在 transition 里提交，DOM 会比点击晚几帧。
+- **Attention 页**：`scripts/architecture-repro.py`（Python Playwright，Chromium + WebKit）。其中原有的演进页断言已移到上面的脚本，只保留「带 `from=` 进入 Attention tab、不夹带演进页参数」这一条交接检查。
+
+Attention 页的脚本使用 Python Playwright 1.52（与仓库既有浏览器版本一致）：
 
 ```bash
 python3 -m venv /tmp/architecture-qa
@@ -149,7 +198,7 @@ python3 -m venv /tmp/architecture-qa
 /tmp/architecture-qa/bin/python scripts/architecture-repro.py
 ```
 
-脚本覆盖筛选（含 Provider 每个厂商只有一个选项）、0 结果、比较上限、卡片展开、场景跳转（`from=` 链接、切换 tab 时的参数裁剪与恢复）、前后单步、播放暂停、同步对照、URL 恢复、键盘、13 种机制、旋转缩放、强制二维、reduced motion、WebGL 初始化失败、390px 布局以及 renderer context 释放。报告和截图输出到被忽略的 `output/playwright/attention-v2/`。
+脚本覆盖从 `from=` 链接进入、切换 tab 时的参数裁剪、前后单步、播放暂停、同步对照、URL 恢复、键盘、13 种机制、旋转缩放、强制二维、reduced motion、WebGL 初始化失败、390px 布局以及 renderer context 释放。报告和截图输出到被忽略的 `output/playwright/attention-v2/`。
 
 发布沿用现有 `scripts/deploy.sh --web` 的 build → upload → 原子目录切换流程；无需后端迁移。脚本保留最近两个 `/var/www/llms-study.bak-*`，可按现有部署手册选择已验证备份回滚。发布内容以 Git commit 为准，使用独立 checkout 构建；工作区已有 Agent RL / Paper 等未提交改动保留。
 

@@ -292,3 +292,30 @@
  .arch-trace-details .arch-grid-2 { grid-template-columns:minmax(0,1fr); }
  .arch-scene-note { padding-left:10px; padding-right:10px; }
 }
+/* Term / Concept popover (portaled to <body>; uses global tokens). */
+button.arch-term { display:inline; font:inherit; color:inherit; letter-spacing:inherit; text-align:inherit; background:none; border:0; border-radius:2px; padding:0; margin:0; text-decoration:underline dotted; text-decoration-thickness:1px; text-underline-offset:3px; cursor:help; }
+button.arch-term:hover,button.arch-term[aria-expanded=true] { text-decoration-style:solid; color:var(--color-accent,#9e2b3a); }
+.arch-term-popover { position:fixed; z-index:1000; box-sizing:border-box; width:min(340px,calc(100vw - 16px)); max-height:min(70vh,440px); overflow:auto; background:var(--color-panel,#fff); color:var(--color-fg,#211f1a); border:1px solid var(--color-line,#e3ded1); border-radius:12px; box-shadow:0 12px 32px rgba(49,35,21,.18); padding:12px 16px 16px; font-size:13px; font-weight:400; line-height:1.7; letter-spacing:normal; text-align:left; white-space:normal; }
+.arch-term-popover:focus-visible { outline:2px solid var(--color-accent,#9e2b3a); outline-offset:2px; }
+.arch-term-popover-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.arch-term-popover-head strong { padding-top:5px; font-size:14px; font-weight:650; line-height:1.5; }
+.arch-term-popover-close { flex-shrink:0; width:32px; height:32px; margin:-2px -8px 0 0; border:0; border-radius:8px; background:none; color:var(--color-dim,#6e6a60); font-size:20px; line-height:1; cursor:pointer; }
+.arch-term-popover-close:hover { background:var(--color-panel-2,#f6f3ea); color:var(--color-fg,#211f1a); }
+.arch-term-popover p { margin:6px 0 0; color:var(--color-fg,#211f1a); }
+.arch-term-popover .arch-term-popover-plain { margin-top:10px; padding:8px 10px; border-radius:8px; background:var(--color-panel-2,#f6f3ea); color:var(--color-fg,#211f1a); }
+.arch-term-popover-plain span { display:block; font-size:12px; font-weight:600; color:var(--color-dim,#6e6a60); }
+.arch-term-popover a { display:inline-block; margin-top:10px; font-size:12px; color:var(--color-accent,#9e2b3a); text-decoration:none; }
+.arch-term-popover a:hover { text-decoration:underline; }
+.arch-glossary-heading { margin-top:22px; font-size:13px; font-weight:650; }
+.arch-glossary-heading + .arch-grid-2 { margin-top:14px; }
+@media(max-width:600px) {
+ .arch-term-popover { top:auto!important; left:0!important; right:0; bottom:0; width:auto; max-height:70vh; border-radius:16px 16px 0 0; border-width:1px 0 0; box-shadow:0 -10px 32px rgba(49,35,21,.22); padding:14px 16px calc(16px + env(safe-area-inset-bottom)); font-size:14px; }
+ .arch-term-popover-close { width:40px; height:40px; margin:-6px -8px 0 0; }
+ .arch-term-popover a { padding:8px 0; font-size:13px; }
+}
+/* Tap height (QA P2): an inline term keeps its line height — vertical padding on an inline box only enlarges the hit
+   area — and the glossary summary gets a 40px target on touch widths without changing the box's size. */
+button.arch-term { padding: 5px 0; }
+@media(max-width:1000px),(pointer:coarse) {
+ .arch-glossary > summary { box-sizing:border-box; min-height:40px; padding:10px 0; margin:-10px 0; }
+}

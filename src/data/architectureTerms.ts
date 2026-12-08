@@ -32,3 +32,65 @@ export const TERMS: Record<TermId, ArchitectureTerm> = {
 }
 export const MECHANISMS: MechanismId[] = ['mha', 'mqa', 'gqa', 'mla', 'dsa', 'qsa', 'msa', 'swa', 'csa', 'hca', 'gdn', 'kda', 'csa2']
 export function isMechanism(value: string | null): value is MechanismId { return MECHANISMS.includes(value as MechanismId) }
+
+// One plain-Chinese line per term, shown in the Term popover under the formal explanation.
+// Each gloss only rephrases that term's `explanation` above: no new facts and no numbers.
+export const TERM_PLAIN: Partial<Record<TermId, string>> = {
+  mha: '每个头都存自己的一套 K/V，历史越长，缓存越大。',
+  mqa: '所有头共用一组 K/V，但各自算各自的注意力。',
+  gqa: '几个头合用一组 K/V：省下的是缓存，每个头的注意力仍然各算各的。',
+  mla: '缓存里只放一个低维的压缩向量和一小段位置 key，不存完整的 K/V。',
+  dsa: '先用索引头给历史打分，只把选中的 token 交给主 Attention 去读。',
+  qsa: '按小块挑选历史，再读选中块里的 token；还没凑满一块的尾部单独处理。',
+  msa: '按块给历史打分并选块，同组的头共用选择，当前所在的局部块始终保留。',
+  swa: '只保留并读取最近的一个窗口；更早的细节要靠别的层或记忆路径。',
+  csa: '把历史压成摘要再稀疏挑选，同时保留一个局部窗口；摘要仍会随长度变多。',
+  hca: '用更高的比例压缩历史，全部合格的摘要和局部窗口一起参与。',
+  gdn: '不存逐 token 的 KV，而是维护一个大小固定的状态：先衰减旧内容，再按预测误差写入。',
+  kda: '同样维护固定大小的状态，但每个通道有自己的遗忘门；混合栈里的 MLA 层仍有会增长的 KV。',
+  csa2: '层与层不再各存一份：有的层共享 KV，有的重算索引，有的连选出的 Top-K 也一起复用。',
+  ced: 'Encoder 仍按因果顺序处理，它最后的状态生成一份全局 KV，供 Decoder 各层共用。',
+  rope: '把位置信息做成对 Q/K 的旋转，打分时自然带上相对位置。',
+  moe: '每个 token 只用到一部分专家：计算量看激活参数，存储仍要放下全部权重。',
+  mtp: '训练时顺带学习预测后面几个 token；推理时是否用它来加速，要看具体实现。',
+  dspark: '先起草一段 token，再按置信度去验证；能快多少取决于草稿被接受的比例。',
+  engram: '按 token 查表得到的模型参数，属于权重，不是每个请求都会变大的 KV Cache。',
+  ngram: '把相邻 token 的组合映射到查表项；表可以放在主机内存里来扩大容量。',
+  gr: '把 residual 加宽成多路：读的时候逐元素设门，写回时逐分支设门。',
+  mhc: '让多条 residual 流互相混合，并给混合加上约束，帮助信号传过很深的网络。',
+  attnres: '沿层的深度方向，有选择地把较早层的表征聚合进来；它不是 token 之间的注意力。',
+  ssm: '另一类靠递归状态记住历史的序列模型；Mamba 的更新方式和 GDN / KDA 不一样。',
+  'kv-sharing': '多层引用同一份历史 KV，不必每层各存一份。',
+  state: '每个请求带着一个不断更新的状态；形状固定，不代表能无损记住任意长的历史。',
+  indexer: '用便宜的打分先找出候选历史，再交给主 Attention；索引本身的计算和存储要另算。',
+}
+
+// Background concepts a learner needs before the mechanisms above. Deliberately NOT part of TERMS / TermId:
+// TERMS feeds the catalog's Architecture-feature filter, and MechanismId is coupled to the Attention lab engine.
+export type ConceptId = 'kv-cache' | 'prefill' | 'decode' | 'total-active' | 'moe-router' | 'rmsnorm' | 'pre-norm' | 'swiglu' | 'rope-basics' | 'low-bit' | 'qat' | 'ablation' | 'draft-head' | 'linear-attention' | 'context-window' | 'top-k'
+export interface ArchitectureConcept {
+  id: ConceptId
+  english: string
+  chinese: string
+  explanation: string
+}
+const concept = (id: ConceptId, english: string, chinese: string, explanation: string): ArchitectureConcept => ({ id, english, chinese, explanation })
+export const CONCEPTS: Record<ConceptId, ArchitectureConcept> = {
+  'kv-cache': concept('kv-cache', 'KV Cache', 'KV 缓存', '生成时把每个已处理 token 的 Key / Value 存下来，后面的 token 直接读取，不必重算。它是每个请求自己的运行时状态，通常随上下文变长而变大。'),
+  prefill: concept('prefill', 'Prefill', '预填充', '把已有的输入一次性送进模型、建立缓存的阶段；输入里的各个位置可以并行计算。'),
+  decode: concept('decode', 'Decode', '逐 token 解码', '在已有缓存的基础上一次生成一个 token 的阶段；每生成一个，就把它的状态追加进缓存。'),
+  'total-active': concept('total-active', 'Total vs Active Parameters', '总参数与激活参数', '总参数是需要存储和加载的全部权重；激活参数是处理一个 token 时真正参与计算的那一部分。Dense 模型两者相同，MoE 模型的激活参数只是总参数的一部分。'),
+  'moe-router': concept('moe-router', 'MoE Expert / Router', '专家与路由器', 'MoE 把前馈层拆成许多并列的专家子网络；路由器为每个 token 打分并挑出少数几个专家来计算，其余专家这一步不参与。'),
+  rmsnorm: concept('rmsnorm', 'RMSNorm', '均方根归一化', '只按向量的均方根做缩放、不减均值的归一化，比 LayerNorm 计算更简单，是现代 LLM 常用的归一化方式。'),
+  'pre-norm': concept('pre-norm', 'Pre-Norm', '前置归一化', '先归一化，再进入注意力或前馈子层，residual 主路上不放归一化，深层网络通常更容易稳定训练。原始 Transformer 用的是加完 residual 再归一化的 Post-Norm。'),
+  swiglu: concept('swiglu', 'SwiGLU', '门控前馈激活', '一种带门控的前馈层写法：一路经过 Swish 激活后与另一路相乘。许多现代 LLM 用它替换原始 Transformer 的 ReLU 前馈层。'),
+  'rope-basics': concept('rope-basics', 'RoPE Basics', '旋转位置编码入门', '不把位置加到输入上，而是按位置把 Query 和 Key 的向量旋转一个角度；两个 token 之间的打分因此取决于它们的相对距离。'),
+  'low-bit': concept('low-bit', 'FP8 / Low-bit Formats', 'FP8 与低比特格式', '用 8 位甚至 4 位的浮点格式（FP8、FP4，以及 MXFP、NVFP 等变体）表示权重或激活，占用的存储和带宽更小；需要硬件与推理 kernel 支持，并控制精度损失。'),
+  qat: concept('qat', 'Quantization-aware Training (QAT)', '量化感知训练', '训练时就模拟低比特量化带来的误差，让模型学会适应；这样得到的低精度权重，通常比训练完再量化的损失更小。'),
+  ablation: concept('ablation', 'Ablation', '消融实验', '只去掉或替换一个模块、其余条件保持不变，再比较结果，用来判断这个模块本身的贡献。整模型对比做不到这一点，因为数据、训练和结构同时在变。'),
+  'draft-head': concept('draft-head', 'Speculative Decoding / Draft Head', '投机解码与草稿头', '先用一个便宜的草稿头（或小模型）一次猜出几个 token，再由主模型验证，猜对的直接采用。加速多少取决于草稿被接受的比例。'),
+  'linear-attention': concept('linear-attention', 'Linear Attention', '线性注意力', '不为每个历史 token 保留一条 KV，而是把历史累积进一个固定大小的状态；每步的计算和存储不随上下文变长，代价是无法逐条精确回看历史。'),
+  'context-window': concept('context-window', 'Context Window', '上下文窗口', '模型一次能处理的 token 数上限，输入和已生成的输出都算在内。窗口越大，需要保存或读取的历史越多。'),
+  'top-k': concept('top-k', 'Top-k', '取前 k 个', '按分数排序后只保留最高的 k 个。在稀疏注意力里指只读取得分最高的 k 个历史 token 或块；在 MoE 里指每个 token 选用的专家数。'),
+}
+export const CONCEPT_IDS = Object.keys(CONCEPTS) as ConceptId[]

@@ -1,5 +1,6 @@
-"""Architecture + Attention Trace v2 acceptance. No login/model APIs/production writes.
+"""Attention tab (Trace v2) acceptance. No login/model APIs/production writes.
 Run with Python Playwright 1.52: --base URL --output artifact-directory.
+The Evolution tab is covered by scripts/evolution-repro.mjs (Node Playwright).
 """
 import argparse, json, pathlib, re
 from playwright.sync_api import sync_playwright, expect
@@ -56,28 +57,12 @@ with sync_playwright() as p:
    # Wait on actual RAF projection, not a guessed screenshot delay.
    page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
    overlap=page.evaluate(OVERLAPS);assert not overlap,(m,overlap)
-  goto('tab=evolution')
-  total=page.locator('.arch-model').count();assert total>=30
-  page.get_by_label('Search models').fill('N-gram');assert 1<=page.locator('.arch-model').count()<total
-  # One option per vendor (derived from the family registry): no '阿里 Qwen' / '智谱 Z.ai' duplicates.
-  providers=page.get_by_label('Provider',exact=True).locator('option').all_inner_texts();assert len(providers)==len(set(providers)),providers
-  assert [p for p in providers if 'Qwen' in p]==['Qwen'] and [p for p in providers if 'Z.ai' in p]==['Z.ai'],providers
-  page.get_by_label('Provider',exact=True).select_option(label='Qwen');page.get_by_label('Architecture feature').select_option('gdn');assert page.locator('.arch-model').count()>=4
-  assert page.locator('a[href*="huggingface.co/undefined"]').count()==0
-  page.get_by_label('Search models').fill('xyz-no-match');expect(page.get_by_text('没有匹配的模型。',exact=False)).to_be_visible()
-  page.get_by_role('button',name='清除筛选',exact=True).click();assert page.locator('.arch-model').count()==total
-  boxes=page.get_by_role('checkbox');boxes.nth(0).check();boxes.nth(1).check();boxes.nth(2).check();expect(boxes.nth(3)).to_be_disabled()
-  page.reload();page.wait_for_load_state('networkidle');expect(page.get_by_role('region',name='Model comparison')).to_be_visible()
-  # Select by id: 'DeepSeek-V4.1-Flash' is also a prefix of the 1017 refresh entry.
-  page.get_by_role('button',name='Clear',exact=True).click();page.locator('.arch-model-toggle[aria-controls="detail-deepseek-v41-flash"]').click()
-  expect(page.get_by_text('Parameter accounting',exact=False)).to_be_visible()
-  page.locator('.arch-model.is-open .arch-mechanism-link').first.click();expect(page.get_by_label('Primary mechanism')).to_have_value('csa2')
-  # Mechanism links carry from=<model>; the evolution tab's own `model` param must not leak into the attention tab.
-  expect(page).to_have_url(re.compile(r'from=deepseek-v41-flash(?:&|$)'));assert 'model=' not in page.url,page.url
-  # Switching back restores the evolution tab's own state (the card that was open) and drops the attention params.
-  page.get_by_role('tab',name='模型演进',exact=True).click();expect(page.locator('.arch-model.is-open')).to_have_count(1)
-  assert 'model=deepseek-v41-flash' in page.url and 'mechanism=' not in page.url and 'from=' not in page.url,page.url
-  page.get_by_role('tab',name='注意力演进',exact=True).click();expect(page.get_by_label('Primary mechanism')).to_have_value('csa2');assert 'model=' not in page.url,page.url
+  # The Evolution tab has its own script (scripts/evolution-repro.mjs). Only the hand-off INTO this tab is checked here:
+  # a mechanism link carries from=<model> and never the evolution tab's own params.
+  goto('tab=attention&mechanism=csa2&from=deepseek-v41-flash&model=deepseek-v41-flash')
+  expect(page.get_by_label('Primary mechanism')).to_have_value('csa2')
+  page.get_by_role('tab',name='模型演进',exact=True).click();page.get_by_role('tab',name='注意力演进',exact=True).click()
+  expect(page.get_by_label('Primary mechanism')).to_have_value('csa2');assert 'model=' not in page.url and 'evo=' not in page.url,page.url
   # Old five-phase links migrate once by token + meaning, not by raw frame index.
   goto('tab=attention&mechanism=mha&frame=37')
   expect(page.get_by_test_id('trace-position')).to_have_text('46 / 48');expect(page).to_have_url(re.compile(r'trace=2'))
@@ -150,7 +135,7 @@ with sync_playwright() as p:
   page.get_by_role('tab',name='模型演进',exact=True).click();page.wait_for_timeout(100)
   gpu=page.evaluate('window.__gpu');assert gpu['createdContexts']==gpu['lostContexts'],gpu
   assert not errors,errors;assert not api_calls,api_calls
-  report.append({'browser':name,'models':total,'mechanisms':len(mechanisms),'phaseChecks':scene_checks,'screenshots':screenshot_count,'labelOverlaps':0,'webglRendered':True,'contextCycleChecks':len(mechanisms),'contextsReleased':gpu,'errors':errors,'passed':True})
+  report.append({'browser':name,'mechanisms':len(mechanisms),'phaseChecks':scene_checks,'screenshots':screenshot_count,'labelOverlaps':0,'webglRendered':True,'contextCycleChecks':len(mechanisms),'contextsReleased':gpu,'errors':errors,'passed':True})
   print(json.dumps(report[-1]),flush=True);browser.close()
  browser=p.chromium.launch(headless=True);page=browser.new_page()
  page.add_init_script("const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:original.call(this,t,...a)}")

@@ -84,8 +84,21 @@
    - 新的 Attention 变体不在 13 个 `MechanismId` 内：只加 `TermId`（`architectureTypes.ts` + `architectureTerms.ts`），不扩 `MechanismId`。
    - 机制名称以厂商对该模型的原话为准。目录术语若是我们依据 config / 头数 / 与前代一致性做的归类，用 `classify(change(...), 'term')` 标出，
      并在说明里写一句「…是本目录的分类」和依据；依赖前代时把前代的模型卡与 config 也列入 `sources`（id 为 `predecessor` / `predecessor-config`）。
-5. 更新 `CATALOG_VERSION` / `CATALOG_VERIFIED_ON`，刷新 `src/data/attention.ts` 的「代表模型」列，
-   跑 `npx vitest run src/data/architectureModels.test.ts`（来源、revision、前代、厂商、日期规则都有断言）。
+5. **补上给学习者看的那一层**（都在 `src/data/architectureStories.ts`，不写进条目本身；细则见
+   [`docs/architecture-lab.md` 的「演进页的叙事数据」](docs/architecture-lab.md#演进页的叙事数据)）：
+   - `MODEL_STORIES[id]`：`what`（改了什么）/ `why`（为什么重要）各 1–2 句大白话中文，可选一行 `caveat`。
+     **只说这个条目自己说过的话、只用条目里已有的数字**；不写价格、不写行业史式的概括、不写任何排名或先后（首创 / 最早 / 率先）。
+     提到别的模型只能写成目录关系（「目录里 X 以它为对照基线」），且对方须是上一代、直接下一代或同厂商条目；测试里有一张引用清单要同步更新。
+   - `MODEL_MAP_META[id]`：`mapLabel`（演进图上的短名）；有 `predecessorId` 时按条目原话填 `predecessorKind`
+     （`successor` 实线；`variant` / `new-base` / `refresh` 虚线；缺省为 `successor`）。
+   - 跑一次 `npx vitest run src/lib/evolution/axisDiff.test.ts`：新模型相对上一代（没有上一代就相对经典 Transformer）
+     的八维差异是按**术语集合**算出来的。对照两个条目的原文逐项看一遍，算得不对的维度在 `AXIS_DELTAS[id]`
+     里写一条带 `note` 的覆盖，然后把这一行补进测试里的 `PREDECESSOR_EDGES` / `CLASSIC_ROWS`。
+   - 如果它是某个故事节拍的代表模型，把 id 加进 `src/data/evolutionStoryline.ts` 对应 beat 的 `exemplarIds`。
+6. 更新 `CATALOG_VERSION` / `CATALOG_VERIFIED_ON`，刷新 `src/data/attention.ts` 的「代表模型」列，
+   跑 `npx vitest run src/data src/lib/evolution src/lib/architectureUrl.test.ts`
+   （来源、revision、前代、厂商、日期、故事覆盖与数字、差异表、布局不重叠都有断言），
+   再跑浏览器回归 `node scripts/evolution-repro.mjs`（先 `npm run dev`）。
 
 **B. `/inference` 显存与成本计算器**（需要可计算的 KV 维度时才加）。`src/data/models.ts` 追加一个 `ModelSpec`：
 
