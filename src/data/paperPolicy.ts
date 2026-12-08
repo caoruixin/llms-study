@@ -39,6 +39,7 @@ export const DEEPSEEK_V4_PRO: ModelCapability = {
     // 疑似 0813 改版前的旧价残留，与 src/data/pricing.ts 也不一致。
     // 暂不改数值：它驱动 deep 任务的成本二次确认阈值（usage.ts $0.02 门槛），改价会显著提高确认弹窗频率，
     // 是否同步现价+调阈值留作独立决策（follow-up）。
+    // 2026-12-08 复核：官方价未变（V4-Pro-0813 高峰 $1.32/$3.96，错峰 $0.66/$1.98），本组数字仍与之不符，结论同上。
     inPerMTok: 0.435,
     outPerMTok: 0.87,
     sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing/',

@@ -27,7 +27,9 @@ export const PROVIDERS: ProviderPreset[] = [
     label: '智谱 GLM',
     proxyPrefix: '/api/zhipu',
     chatPath: '/api/paas/v4/chat/completions',
-    defaultModel: 'glm-5.3', // 与 src/data/pricing.ts 现有条目对齐（2026-08-29 随 GLM-5.3 发布同步）
+    // 2026-12-08：pricing.ts 的智谱行已换成 glm-5.4，这里暂不跟（默认模型会直接进用户的真实调用，
+    // 而 zhipu 档的请求参数对 GLM-5.4 没有实测依据——官方文档称 5.4 的 thinking.type 只支持 enabled）。glm-5.3 官方仍在售。
+    defaultModel: 'glm-5.3',
     supportsJsonMode: false,
   },
   {
@@ -45,7 +47,10 @@ export const PROVIDERS: ProviderPreset[] = [
     label: 'OpenAI 兼容端点',
     proxyPrefix: '/api/openai-compat',
     chatPath: '/v1/chat/completions',
-    defaultModel: 'gpt-5.6-terra', // 与 src/data/pricing.ts 现有条目对齐
+    // 2026-12-08：pricing.ts 的 OpenAI 行已换成 GPT-6 系列，这里暂不跟（默认模型会直接进用户的真实调用；
+    // 官方文档称 gpt-6.1-terra 的工具调用需走 Responses API、gpt-6.2-sol 拒绝 reasoning effort=none，本端点未实测）。
+    // gpt-5.6-terra 官方仍在售（$2/$12）。
+    defaultModel: 'gpt-5.6-terra',
     supportsJsonMode: true,
   },
 ]
