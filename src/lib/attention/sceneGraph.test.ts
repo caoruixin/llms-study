@@ -48,6 +48,27 @@ describe.each(MECHANISMS)('%s semantic rendering contract', id => {
   })
   it('replaying a frame reproduces the identical nodes, values and paths', () => { expect(buildSceneFrame(trace, 39)).toEqual(buildSceneFrame(buildAttentionTrace(id), 39)) })
 })
+describe('2D layout hints are additive', () => {
+  it('leaves the pre-existing `group` field as Trace v2 set it: on cache entries only, equal to the storage group', () => {
+    for (const id of MECHANISMS) {
+      const trace = buildAttentionTrace(id)
+      for (let f = 0; f < TOKENS.length * PHASES; f++) for (const node of buildSceneFrame(trace, f).nodes) {
+        const isCacheEntry = node.kind === 'memory' && node.tokens !== undefined && node.storage !== undefined && !trace.steps[0].structural
+        expect(node.group !== undefined, `${id} frame ${f} ${node.id}`).toBe(isCacheEntry)
+        if (isCacheEntry) { expect(node.group).toBe(node.storage!.group); expect(node.kvGroup).toBe(node.group) }
+      }
+    }
+  })
+  it('puts the new hints in new fields: role on every node, kvGroup where a node serves one KV group', () => {
+    const gqa = buildSceneFrame(buildAttentionTrace('gqa'), 45)
+    expect(gqa.nodes.every(node => node.role !== undefined)).toBe(true)
+    expect(gqa.nodes.filter(node => node.role === 'kv-project').map(node => [node.group, node.kvGroup])).toEqual([[undefined, 0], [undefined, 1]])
+    expect(gqa.nodes.filter(node => node.role === 'query').map(node => node.kvGroup)).toEqual([0, 0, 1, 1])
+    expect(buildSceneFrame(buildAttentionTrace('msa'), 44).nodes.filter(node => node.role === 'select').map(node => node.kvGroup)).toEqual([0, 1])
+    expect(buildSceneFrame(buildAttentionTrace('kda'), 45).nodes.every(node => node.group === undefined && node.kvGroup === undefined)).toBe(true)
+    expect(gqa.mechanism).toBe('gqa'); expect(gqa.variant).toBe('attention'); expect(gqa.heads).toHaveLength(4)
+  })
+})
 describe('Mechanism-specific diagrams', () => {
   it('MLA renders one latent cache and separate per-Head accumulation', () => {
     const trace = buildAttentionTrace('mla'), g = buildSceneFrame(trace, 46)

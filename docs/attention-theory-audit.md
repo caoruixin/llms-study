@@ -58,7 +58,7 @@ Concat 后乘 Wᴼ 得到 **[−1.509501348, −0.300789321, 0.262616586, 0.2255
 
 - `src/lib/attention/engine.test.ts`：独立算术基准、所有 Heads / tokens、合并敏感性、共享映射、选择边界、压缩和 State 更新、逐阶段对象快照与去重。
 - `src/lib/attention/sceneGraph.test.ts`：13 种机制 × 8 tokens × 6 stages 的节点/边完整性、全 Heads 参与、精确读取对象、无未来/未选中读取、无提前输出、回放一致。
-- `scripts/architecture-repro.py`：Chromium / WebKit 真实 WebGL、13 种机制各 6 个关键阶段、Head focus / Inspector、双机制同一时钟、暂停/回放/键盘、旧链接迁移、390px、标签遮挡、2D / reduced-motion / 无 WebGL、资源释放。
+- `scripts/architecture-repro.py`（2026-12 起由 `scripts/attention-lab-repro.mjs` 取代：2D 图解成为默认渲染器，3D 改为 `view=3d` 可选；下面是当时的覆盖范围）：Chromium / WebKit 真实 WebGL、13 种机制各 6 个关键阶段、Head focus / Inspector、双机制同一时钟、暂停/回放/键盘、旧链接迁移、390px、标签遮挡、2D / reduced-motion / 无 WebGL、资源释放。
 - 每个浏览器保存 39 张关键阶段截图（13 × 桌面 Score / Output + 手机 Score），输出 `acceptance.json`。默认目录 `output/playwright/attention-v2/` 被 Git 忽略；在干净 checkout 按文档命令可重建，生产验收使用单独目录。
 
 验收后发布仅包含本次 Attention 文件的 commit，使用独立 checkout 构建。生产发布、备份位置、资产哈希和浏览器验收保存在部署产物中；工作区已有其他功能改动保留。

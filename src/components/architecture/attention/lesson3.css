@@ -1,0 +1,524 @@
+/* Chapter 3 of the Guided lesson ("How attention evolved"). Loaded with the chapter's lazy chunk; builds on
+   attention.css (same prefix, same role colours). Nothing depends on motion; text is 12px or larger and controls
+   40px or taller. */
+
+/* ── The cache as a grid: one row per stored K/V set, one column per token ──────────────────────────────── */
+.arch-attn-diffpair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.arch-attn-grid {
+  --attn-grid-label: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #eee7da;
+  border-radius: 10px;
+  background: #fffefa;
+}
+.arch-attn-grid[data-testid='attn-grid-after'] {
+  border-color: #d9c9b0;
+  background: #fff;
+}
+.arch-attn-grid-row {
+  display: grid;
+  grid-template-columns: var(--attn-grid-label) repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+.arch-attn-grid-row.is-head span {
+  overflow: hidden;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--attn-dim);
+}
+.arch-attn-grid-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.arch-attn-grid-label b {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.arch-attn-grid-label b,
+.arch-attn-grid-label small {
+  /* A label never runs under the first cell: it wraps inside its own column. */
+  overflow-wrap: anywhere;
+}
+.arch-attn-grid-label small {
+  font-size: 12px;
+  color: var(--attn-dim);
+}
+.arch-attn-grid-row i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 26px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 12px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.arch-attn-grid-row i[data-state='kv'] {
+  border-color: #8fb5b3;
+  background: color-mix(in srgb, var(--attn-k) 20%, #fff);
+  color: #0b4f4d;
+}
+.arch-attn-grid-row i[data-state='future'] {
+  border: 1px dashed #b9b09d;
+  background: var(--attn-hatch);
+}
+.arch-attn-grid-row i[data-state='ghost'] {
+  border: 1px dashed #8b867b;
+  background: #f4f1ea;
+  color: #4d4a43;
+}
+.arch-attn-grid-row i[data-state='unread'] {
+  border: 1px dashed #8fb5b3;
+  background: #fff;
+  color: #5f5b52;
+}
+.arch-attn-grid-row i[data-state='latent'] {
+  justify-self: center;
+  width: 46%;
+  min-width: 18px;
+  height: 22px;
+  /* The letter sits inside the small cell: no line box taller than the cell. */
+  line-height: 1;
+  border-color: var(--attn-v);
+  background: color-mix(in srgb, var(--attn-v) 22%, #fff);
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--attn-v);
+}
+.arch-attn-grid-row i[data-state='summary'] {
+  border-color: var(--attn-v);
+  background: color-mix(in srgb, var(--attn-v) 20%, #fff);
+  font-weight: 700;
+  color: #4a2a8a;
+}
+.arch-attn-grid-row i[data-state='pending'] {
+  border: 1px dashed var(--attn-v);
+  color: var(--attn-v);
+}
+.arch-attn-grid-row i[data-state='pick'] {
+  border-color: var(--attn-w);
+  background: color-mix(in srgb, var(--attn-w) 22%, #fff);
+  font-weight: 700;
+  color: #5c3c06;
+}
+.arch-attn-grid-row i[data-state='skip'] {
+  border: 1px dotted #cdb88f;
+  color: #6e6a60;
+}
+
+/* ── F · one fixed-size state per head ──────────────────────────────────────────────────────────────────── */
+.arch-attn-states {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0;
+}
+.arch-attn-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--attn-dim);
+}
+.arch-attn-state-cells {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  width: 100%;
+  max-width: 84px;
+  padding: 3px;
+  border: 1px solid var(--attn-o);
+  border-radius: 6px;
+  background: #fff;
+}
+.arch-attn-state-cells i {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--attn-o) calc(var(--attn-keep, 1) * 70%), #fff);
+}
+
+/* ── B · the read path of a latent cache ────────────────────────────────────────────────────────────────── */
+.arch-attn-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 16px;
+}
+.arch-attn-path li {
+  padding: 3px 10px;
+  border: 1px solid var(--attn-line);
+  border-radius: 8px;
+  background: #fffefa;
+  color: #6e6a60;
+}
+.arch-attn-path li[data-active] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+  color: var(--attn-fg);
+}
+
+/* ── Same / Changes / Saves / Costs and the mechanisms of the family ────────────────────────────────────── */
+.arch-attn-diff,
+.arch-attn-stats,
+.arch-attn-family-map {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--attn-line);
+  border-radius: 10px;
+  background: #fffefa;
+}
+.arch-attn-diff h4,
+.arch-attn-stats h4 {
+  margin: 4px 0 0;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.arch-attn-diff h4 span,
+.arch-attn-stats h4 span {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--attn-dim);
+}
+.arch-attn-diff dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.arch-attn-diff dl > div {
+  padding: 8px 10px;
+  border: 1px solid #eee7da;
+  border-left: 4px solid #b9b09d;
+  border-radius: 8px;
+  background: #fff;
+}
+.arch-attn-diff dl > div[data-kind='changes'] { border-left-color: var(--attn-accent); }
+.arch-attn-diff dl > div[data-kind='saves'] { border-left-color: var(--attn-o); }
+.arch-attn-diff dl > div[data-kind='costs'] { border-left-color: var(--attn-w); }
+.arch-attn-diff dt {
+  font-size: 13px;
+  font-weight: 700;
+}
+.arch-attn-diff dt span {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--attn-dim);
+}
+.arch-attn-diff dd {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.arch-attn-mechs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.arch-attn-mechs > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #eee7da;
+  border-radius: 8px;
+  background: #fff;
+}
+.arch-attn-mechs > li[data-current] {
+  border-color: var(--attn-accent);
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-mech-line {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.arch-attn-mech-line .arch-term {
+  margin-right: 8px;
+  font-weight: 700;
+}
+.arch-attn-mech-links,
+.arch-attn-usedby {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--attn-dim);
+}
+.arch-attn-usedby b {
+  font-weight: 600;
+}
+.arch-attn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--attn-line);
+  border-radius: 999px;
+  background: #fffefa;
+  color: var(--attn-accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.arch-attn-pill:hover {
+  border-color: var(--attn-accent);
+}
+.arch-attn-pill em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--attn-dim);
+}
+.arch-attn-button.is-back {
+  align-self: flex-start;
+  min-height: 40px;
+  color: var(--attn-accent);
+}
+
+/* ── Storage and reads at a glance ──────────────────────────────────────────────────────────────────────── */
+.arch-attn-matrix.is-stats {
+  min-width: 540px;
+}
+.arch-attn-matrix.is-stats th,
+.arch-attn-matrix.is-stats td {
+  padding: 6px 8px;
+  text-align: left;
+  line-height: 1.5;
+  vertical-align: top;
+}
+.arch-attn-matrix.is-stats tbody th {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--attn-fg);
+}
+.arch-attn-matrix.is-stats tbody th small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--attn-dim);
+}
+.arch-attn-basenote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--attn-w);
+  background: #fffaf2;
+}
+.arch-attn-basenote .arch-attn-note {
+  color: var(--attn-fg);
+}
+.arch-attn-stats .arch-attn-details {
+  background: #fff;
+}
+.arch-attn-matrix.is-stats tr[data-current] {
+  box-shadow: none;
+}
+.arch-attn-matrix.is-stats tr[data-current] > * {
+  background: #fdf5f5;
+  font-weight: 700;
+}
+.arch-attn-matrix.is-stats tr[data-current] > th::after {
+  content: ' ◀';
+  color: var(--attn-accent);
+}
+.arch-attn-matrix.is-stats tr[data-growth-kind='fixed-state'] td:nth-last-child(3),
+.arch-attn-matrix.is-stats tr[data-growth-kind='window'] td:nth-last-child(3) {
+  color: var(--attn-o);
+}
+
+/* ── Overview: the family map ───────────────────────────────────────────────────────────────────────────── */
+.arch-attn-family-map ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.arch-attn-family-card {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 0 8px;
+  height: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--attn-line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--attn-fg);
+  text-decoration: none;
+  line-height: 1.45;
+}
+.arch-attn-family-card:hover {
+  border-color: var(--attn-accent);
+}
+.arch-attn-family-card > b {
+  grid-row: span 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--attn-accent);
+  color: #fff;
+  font-size: 13px;
+}
+.arch-attn-family-card strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.arch-attn-family-card span {
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-family-card em {
+  font-size: 12.5px;
+  font-style: normal;
+  color: var(--attn-o);
+}
+.arch-attn-family-card small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--attn-accent);
+}
+.arch-attn-recap.is-families li {
+  grid-template-columns: 22px minmax(0, 250px) minmax(0, 1fr);
+  align-items: center;
+}
+.arch-attn-recap.is-families .arch-attn-link {
+  margin-left: 0;
+}
+.arch-attn-theory {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-theory pre {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--attn-panel-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--attn-fg);
+}
+.arch-attn-instance span {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--attn-fg);
+}
+
+@media (max-width: 1100px) {
+  .arch-attn-family-map ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .arch-attn-diffpair,
+  .arch-attn-diff dl,
+  .arch-attn-family-map ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arch-attn-grid {
+    --attn-grid-label: 58px;
+    padding: 8px;
+  }
+  .arch-attn-grid-row,
+  .arch-attn-grid-row i {
+    gap: 2px;
+    letter-spacing: -0.03em;
+  }
+  .arch-attn-diff,
+  .arch-attn-stats,
+  .arch-attn-family-map {
+    padding: 8px;
+  }
+  .arch-attn-recap.is-families li {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .arch-attn-mech-links .arch-attn-button {
+    flex: 1 1 100%;
+  }
+  /* The storage table on a phone: no sideways scrolling — one small card per mechanism, each value labelled. */
+  .arch-attn-matrix.is-stats {
+    min-width: 0;
+    border-collapse: separate;
+  }
+  .arch-attn-matrix.is-stats thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .arch-attn-matrix.is-stats tbody,
+  .arch-attn-matrix.is-stats tr,
+  .arch-attn-matrix.is-stats tbody th,
+  .arch-attn-matrix.is-stats td {
+    display: block;
+    border: 0;
+  }
+  .arch-attn-matrix.is-stats tr {
+    margin-bottom: 6px;
+    padding: 6px 8px;
+    border: 1px solid #ece6d9;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .arch-attn-matrix.is-stats tr[data-current] {
+    border-color: var(--attn-accent);
+    background: #fdf5f5;
+  }
+  .arch-attn-matrix.is-stats tbody th,
+  .arch-attn-matrix.is-stats td {
+    padding: 2px 0;
+    background: none;
+  }
+  .arch-attn-matrix.is-stats tbody th {
+    font-size: 14px;
+  }
+  .arch-attn-matrix.is-stats td {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px;
+    font-size: 13px;
+  }
+  .arch-attn-matrix.is-stats td::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--attn-dim);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-attn-family-card,
+  .arch-attn-pill {
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+  }
+}
