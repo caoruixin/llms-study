@@ -8,7 +8,7 @@ describe('architecture tab URL params', () => {
   it('declares which params each tab owns, with no param owned twice', () => {
     expect(Object.keys(TAB_PARAMS).sort()).toEqual([...ARCHITECTURE_TABS].sort())
     expect(TAB_PARAMS.evolution).toEqual(['model', 'models', 'evo', 'cmp', 'beat', 'vendor', 'feature'])
-    expect(TAB_PARAMS.attention).toEqual(['mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'])
+    expect(TAB_PARAMS.attention).toEqual(['mode', 'lesson', 'step', 'q', 'h', 'mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'])
     expect(TAB_PARAMS.transformer).toEqual([])
     expect(TAB_PARAMS.pricing).toEqual([])
     const all = Object.values(TAB_PARAMS).flat()
@@ -29,11 +29,16 @@ describe('architecture tab URL params', () => {
     ['an unknown tab value is replaced', 'tab=nonsense&model=a', 'evolution', 'tab=evolution&model=a'],
     ['params owned by no tab are dropped', 'tab=evolution&model=a&utm_source=x', 'evolution', 'tab=evolution&model=a'],
     ['empty values are dropped', 'tab=evolution&model=&models=', 'evolution', 'tab=evolution'],
+    ['attention keeps the Guide params: mode, lesson, step, q, h', 'tab=attention&h=2&q=3&step=5&lesson=1&mode=guide', 'attention', 'tab=attention&mode=guide&lesson=1&step=5&q=3&h=2'],
+    ['attention keeps mode=lab ahead of the Lab params', 'tab=attention&mechanism=kda&trace=2&frame=45&mode=lab', 'attention', 'tab=attention&mode=lab&mechanism=kda&trace=2&frame=45'],
+    ['attention → evolution drops the Guide params', 'tab=attention&mode=guide&lesson=1&step=5&q=3&h=2', 'evolution', 'tab=evolution'],
+    ['attention → transformer drops the Guide params', 'tab=attention&lesson=1&step=7&h=3', 'transformer', 'tab=transformer'],
+    ['evolution → attention does not invent Guide params', 'tab=evolution&model=kimi-k3&beat=moe', 'attention', 'tab=attention'],
   ])('%s', (_name, query, tab, expected) => { expect(out(query, tab)).toBe(expected) })
 
   it('always sets tab, for every source and target tab', () => {
     for (const from of ARCHITECTURE_TABS) for (const to of ARCHITECTURE_TABS) {
-      const result = paramsForTab(q(`tab=${from}&model=m&models=m,n&evo=list&cmp=1&beat=moe&vendor=qwen&feature=gdn&mechanism=gqa&compare=mla&trace=2&frame=7&view=2d&head=1&head2=2&from=m`), to)
+      const result = paramsForTab(q(`tab=${from}&model=m&models=m,n&evo=list&cmp=1&beat=moe&vendor=qwen&feature=gdn&mode=lab&lesson=1&step=3&q=2&h=1&mechanism=gqa&compare=mla&trace=2&frame=7&view=2d&head=1&head2=2&from=m`), to)
       expect(result.get('tab')).toBe(to)
       expect([...result.keys()].filter(k => k !== 'tab').sort()).toEqual([...TAB_PARAMS[to]].sort())
     }
@@ -47,6 +52,9 @@ describe('architecture tab URL params', () => {
     // An explicit value in the URL beats the remembered one.
     expect(out('tab=evolution&mechanism=mla', 'attention', 'tab=attention&mechanism=gqa&frame=45')).toBe('tab=attention&mechanism=mla&frame=45')
     expect(out('tab=evolution', 'attention', '')).toBe('tab=attention')
+    // The lesson step survives a trip to another tab and back.
+    expect(out('tab=evolution&model=glm-53', 'attention', 'tab=attention&lesson=1&step=4&q=3')).toBe('tab=attention&lesson=1&step=4&q=3')
+    expect(out('tab=pricing', 'attention', 'tab=attention&mode=lab&trace=2&frame=0')).toBe('tab=attention&mode=lab&trace=2&frame=0')
   })
 
   it('switching away and back round-trips a tab state', () => {

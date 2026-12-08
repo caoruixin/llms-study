@@ -1,0 +1,1469 @@
+/* Attention tab: Guide | Lab switch and the Guided lesson. Prefix: arch-attn-. Imported only by the lazy tab.
+   The Lab keeps its own stylesheet (architecture.css). Light theme only.
+   Nothing here depends on motion: every state change is instant, and the few decorative transitions sit inside
+   prefers-reduced-motion: no-preference at the end of the file.
+   Every text size is 12px or larger and every control is at least 40px tall, on every breakpoint. */
+.arch-attn {
+  /* One colour per role, the same in every figure and in the formula strip. */
+  --attn-q: #9e2b3a;
+  --attn-k: #0f6b69;
+  --attn-v: #6d3fc0;
+  --attn-w: #8a5a0b;
+  --attn-o: #166534;
+  --attn-x: #5f5b52;
+  --attn-line: var(--color-line, #e3ded1);
+  --attn-dim: var(--color-dim, #6e6a60);
+  --attn-fg: var(--color-fg, #211f1a);
+  --attn-panel-2: var(--color-panel-2, #f6f3ea);
+  --attn-accent: var(--color-accent, #9e2b3a);
+  --attn-hatch: repeating-linear-gradient(135deg, #e4dfd3 0 4px, #f8f6f0 4px 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--attn-fg);
+}
+/* Element resets use :where() so that any class below can override them without a specificity fight. */
+:where(.arch-attn) :where(p, ol, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+:where(.arch-attn) :where(ol, ul) {
+  list-style: none;
+}
+.arch-attn sup,
+.arch-attn sub {
+  font-size: 12px;
+  line-height: 0;
+}
+.arch-attn code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+.arch-attn [data-role='q'] { --attn-role: var(--attn-q); }
+.arch-attn [data-role='k'] { --attn-role: var(--attn-k); }
+.arch-attn [data-role='v'] { --attn-role: var(--attn-v); }
+.arch-attn [data-role='weight'] { --attn-role: var(--attn-w); }
+.arch-attn [data-role='output'] { --attn-role: var(--attn-o); }
+.arch-attn [data-role='x'] { --attn-role: var(--attn-x); }
+.arch-attn [data-role='mask'] { --attn-role: #5f5b52; }
+.arch-attn b[data-role],
+.arch-attn i[data-role] {
+  color: var(--attn-role);
+  font-style: normal;
+}
+.arch-attn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.arch-attn-eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--attn-accent);
+}
+
+/* ── Guide | Lab switch ─────────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 760px;
+}
+.arch-attn-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 9px 14px;
+  border: 1px solid var(--attn-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--attn-fg);
+  text-align: left;
+}
+.arch-attn-mode strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.arch-attn-mode strong span {
+  font-weight: 500;
+}
+.arch-attn-mode small {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--attn-dim);
+}
+.arch-attn-mode:hover {
+  border-color: #c9b9a0;
+}
+.arch-attn-mode[aria-pressed='true'] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-mode[aria-pressed='true'] strong {
+  color: var(--attn-accent);
+}
+.arch-attn-mode[aria-pressed='true'] strong::before {
+  content: '● ';
+}
+
+/* ── Lesson frame ───────────────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.arch-attn-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 8px 2px 0;
+}
+.arch-attn-intro h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+.arch-attn-intro h2 span {
+  display: inline-block;
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--attn-dim);
+  margin-left: 6px;
+}
+.arch-attn-intro p {
+  color: var(--attn-dim);
+  line-height: 1.7;
+}
+.arch-attn-sentence {
+  border-left: 1px solid #d8c9b6;
+  padding-left: 22px;
+}
+.arch-attn-intro .arch-attn-sentence-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 6px 0 4px;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--attn-fg);
+}
+.arch-attn-sentence-text span {
+  padding: 1px 7px;
+  border: 1px solid var(--attn-line);
+  border-radius: 7px;
+  background: #fff;
+}
+.arch-attn-sentence-text span[data-query] {
+  border-color: var(--attn-q);
+  box-shadow: inset 0 -3px 0 var(--attn-q);
+}
+.arch-attn-sentence-gloss,
+.arch-attn-sentence-note {
+  font-size: 12.5px;
+}
+.arch-attn-fidelity {
+  padding: 9px 12px;
+  border-left: 3px solid #c4a675;
+  background: var(--attn-panel-2);
+  font-size: 13px;
+  line-height: 1.7;
+  color: #5c4d38;
+}
+.arch-attn-fidelity b {
+  color: var(--attn-fg);
+}
+.arch-attn-here {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--attn-line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-here-label b {
+  color: var(--attn-fg);
+}
+.arch-attn-here-flow {
+  display: flex;
+  align-items: stretch;
+  gap: 22px;
+}
+.arch-attn-here-flow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 10px;
+  border: 1px solid var(--attn-line);
+  border-radius: 8px;
+  background: var(--attn-panel-2);
+  line-height: 1.4;
+}
+.arch-attn-here-flow li + li::before {
+  content: '→';
+  position: absolute;
+  left: -17px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #a48f73;
+}
+.arch-attn-here-flow b {
+  font-size: 13px;
+  color: var(--attn-fg);
+}
+.arch-attn-here-flow span,
+.arch-attn-here-flow em {
+  font-size: 12px;
+  font-style: normal;
+}
+.arch-attn-here-flow li[data-current] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-here-flow li[data-current] b,
+.arch-attn-here-flow li[data-current] em {
+  color: var(--attn-accent);
+  font-weight: 700;
+}
+.arch-attn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--attn-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Step rail ──────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-rail ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.arch-attn-rail-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--attn-line);
+  border-radius: 10px;
+  background: #fffefa;
+  color: var(--attn-fg);
+  text-align: left;
+}
+.arch-attn-rail-step b {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--attn-panel-2);
+  color: var(--attn-dim);
+  font-size: 12.5px;
+}
+.arch-attn-rail-step span {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.arch-attn-rail-step:hover {
+  border-color: #c9b9a0;
+}
+.arch-attn-rail-step[data-done] b {
+  background: #f3dfe1;
+  color: var(--attn-accent);
+}
+.arch-attn-rail-step[aria-current='step'] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-rail-step[aria-current='step'] b {
+  background: var(--attn-accent);
+  color: #fff;
+}
+.arch-attn-rail-step[aria-current='step'] span {
+  color: var(--attn-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── One step: heading, then explanation | picture + try it | nav | formula ─────────────────────────────── */
+.arch-attn-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.arch-attn-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.arch-attn-progress {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--attn-accent);
+}
+.arch-attn-step-head h3 {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  /* Clears the app's sticky top bar when a step change scrolls the heading into view. */
+  scroll-margin-top: 84px;
+}
+.arch-attn-step-head h3:focus {
+  outline: none;
+}
+.arch-attn-step-head h3:focus-visible {
+  outline: 2px solid var(--attn-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.arch-attn-step-head h3 span {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--attn-dim);
+  margin-left: 6px;
+}
+.arch-attn-lab-stage {
+  flex: 1 0 100%;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--attn-dim);
+}
+.arch-attn-lab-stage b {
+  padding: 1px 7px;
+  border: 1px solid #d9c9b0;
+  border-radius: 5px;
+  background: var(--attn-panel-2);
+  color: var(--attn-fg);
+  font-style: italic;
+}
+.arch-attn-step-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  grid-template-areas: 'main side';
+  gap: 16px;
+  align-items: start;
+}
+.arch-attn-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.arch-attn-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.arch-attn-explain,
+.arch-attn-figure,
+.arch-attn-formula {
+  min-width: 0;
+  border: 1px solid var(--attn-line);
+  border-radius: 14px;
+  background: #fff;
+  padding: 16px;
+}
+.arch-attn-explain p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.85;
+}
+.arch-attn-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Figure tables: one column per token ────────────────────────────────────────────────────────────────── */
+.arch-attn-table {
+  --attn-label: 112px;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.arch-attn-table th,
+.arch-attn-table td {
+  padding: 0;
+  font-weight: 400;
+}
+.arch-attn-table th:first-child {
+  width: var(--attn-label);
+}
+.arch-attn-table.is-heads {
+  --attn-label: 168px;
+}
+.arch-attn-table.is-score .arch-attn-role-head.is-narrow {
+  width: 64px;
+}
+.arch-attn-corner,
+.arch-attn-dim,
+.arch-attn-rowhead {
+  padding: 2px 6px 2px 2px;
+  text-align: left;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+.arch-attn-dim.is-col {
+  text-align: center;
+  padding: 2px;
+}
+.arch-attn-dim-en {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--attn-fg);
+}
+.arch-attn-dim-zh {
+  display: block;
+  font-size: 12px;
+  color: var(--attn-dim);
+}
+.arch-attn-rowhead[data-role] .arch-attn-dim-en {
+  color: var(--attn-role);
+}
+.arch-attn-token {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 60px;
+  padding: 4px 1px;
+  border: 1px solid var(--attn-line);
+  border-radius: 9px;
+  background: #fffefa;
+  color: var(--attn-fg);
+  line-height: 1.25;
+}
+.arch-attn-token small {
+  font-size: 12px;
+  color: var(--attn-dim);
+}
+.arch-attn-token span {
+  font-size: 15px;
+  font-weight: 650;
+}
+.arch-attn-token em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--attn-q);
+}
+.arch-attn-token:hover {
+  border-color: #c9b9a0;
+}
+.arch-attn-token[aria-pressed='true'] {
+  border-color: var(--attn-q);
+  background: #fdf3f4;
+  box-shadow: inset 0 0 0 1px var(--attn-q);
+}
+.arch-attn-token[data-future] {
+  background: var(--attn-hatch);
+  border-style: dashed;
+  border-color: #b9b09d;
+}
+.arch-attn-token[data-future] span {
+  color: #5f5b52;
+}
+.arch-attn-cell {
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--attn-role, #888) 24%, #fff);
+  border-radius: 6px;
+  background: #fff;
+  background: color-mix(in srgb, var(--attn-role, #888) calc(var(--attn-heat, 0) * 34%), #fff);
+  font-size: 13px;
+  text-align: center;
+  color: var(--attn-fg);
+  white-space: nowrap;
+}
+.arch-attn-cell[data-mark='query'] {
+  box-shadow: inset 0 0 0 2px var(--attn-q);
+}
+.arch-attn-cell[data-mark='selected'] {
+  box-shadow: inset 0 0 0 2px var(--attn-role);
+  font-weight: 700;
+}
+.arch-attn-cell[data-mark='peak'] {
+  box-shadow: inset 0 0 0 2px var(--attn-role);
+  font-weight: 700;
+}
+.arch-attn-cell.is-masked {
+  border: 1px dashed #b9b09d;
+  background: var(--attn-hatch);
+  color: #4d4a43;
+  line-height: 1.2;
+}
+.arch-attn-cell.is-masked small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.arch-attn-cell.is-masked:not(.is-compact) {
+  height: 58px;
+}
+.arch-attn-op {
+  font-size: 12.5px;
+  font-style: italic;
+  text-align: center;
+  color: var(--attn-dim);
+}
+/* A cell that is a control: the button fills the whole cell, so the cell itself draws nothing. */
+.arch-attn-cell.is-button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.arch-attn-cell-button {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--attn-role) 45%, #fff);
+  border-radius: 6px;
+  background: #fff;
+  background: color-mix(in srgb, var(--attn-role) calc(var(--attn-heat, 0) * 34%), #fff);
+  color: var(--attn-fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.arch-attn-cell-button:hover:not(:disabled) {
+  border-color: var(--attn-role);
+}
+.arch-attn-cell-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--attn-role);
+  font-weight: 800;
+  text-decoration: none;
+}
+.arch-attn-cell-button:disabled {
+  background: var(--attn-hatch);
+  color: #4d4a43;
+  text-decoration: none;
+}
+.arch-attn-group-row th {
+  padding: 8px 2px 2px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-group-row th b {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 4px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--attn-role) 16%, #fff);
+  color: var(--attn-role);
+  font-size: 13px;
+  text-align: center;
+}
+.arch-attn-role-head {
+  padding: 4px 2px;
+  border-bottom: 3px solid var(--attn-role);
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: bottom;
+}
+.arch-attn-role-head b {
+  display: block;
+  font-size: 17px;
+  font-style: italic;
+  font-family: 'Times New Roman', Times, serif;
+  color: var(--attn-role);
+}
+.arch-attn-role-head span {
+  display: block;
+  font-size: 12px;
+  color: var(--attn-dim);
+}
+.arch-attn-table.is-roles {
+  --attn-label: 112px;
+  max-width: 560px;
+}
+.arch-attn-table.is-concat {
+  max-width: 560px;
+}
+.arch-attn-table tr[data-current] .arch-attn-rowhead .arch-attn-dim-en::after {
+  content: ' ◀';
+  color: var(--attn-accent);
+}
+.arch-attn-cell.is-final {
+  height: 36px;
+  border: 2px solid var(--attn-o);
+  background: #e7f3ea;
+  font-weight: 700;
+}
+.arch-attn-peak {
+  margin-right: 2px;
+  font-size: 12px;
+  color: var(--attn-role);
+}
+.arch-attn-head-cell {
+  padding: 0 4px 0 0;
+}
+.arch-attn-head-button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 8px;
+  border: 1px solid var(--attn-line);
+  border-radius: 9px;
+  background: #fffefa;
+  color: var(--attn-fg);
+  text-align: left;
+  line-height: 1.25;
+}
+.arch-attn-head-button b {
+  font-size: 13px;
+}
+.arch-attn-head-button span {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.arch-attn-head-button .arch-attn-dim-zh {
+  font-size: 12px;
+  font-weight: 400;
+}
+.arch-attn-head-button[aria-pressed='true'] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-head-button[aria-pressed='true'] b::after {
+  content: ' ◀ inspecting';
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--attn-accent);
+}
+.arch-attn-head-row .arch-attn-cell {
+  height: 52px;
+}
+
+/* ── Step 5: arcs and bars ──────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-arcs-row td {
+  padding: 0;
+}
+.arch-attn-arcs {
+  display: block;
+  width: 100%;
+  height: 92px;
+  overflow: visible;
+}
+.arch-attn-arc {
+  fill: none;
+  stroke: var(--attn-w);
+  stroke-linecap: round;
+  stroke-opacity: 0.72;
+  vector-effect: non-scaling-stroke;
+}
+.arch-attn-cell.is-bar {
+  height: 86px;
+  padding: 4px 0 2px;
+  vertical-align: bottom;
+  background: #fff;
+}
+.arch-attn-cell.is-bar[data-masked] {
+  border: 1px dashed #b9b09d;
+  background: var(--attn-hatch);
+}
+.arch-attn-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 56px;
+}
+.arch-attn-bar i {
+  display: block;
+  width: 58%;
+  min-height: 1px;
+  border-radius: 4px 4px 0 0;
+  background: var(--attn-w);
+}
+.arch-attn-cell.is-bar b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.arch-attn-cell.is-bar[data-mark='peak'] b {
+  font-weight: 800;
+  color: var(--attn-w);
+}
+.arch-attn-table tr[data-skipped] .arch-attn-cell {
+  border-style: dashed;
+  color: var(--attn-dim);
+}
+
+/* ── Step 4: the triangle; step 6: stacked contributions ────────────────────────────────────────────────── */
+.arch-attn-triangle,
+.arch-attn-stacks,
+.arch-attn-merge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #eee7da;
+  border-radius: 10px;
+  background: #fffefa;
+}
+.arch-attn-merge {
+  gap: 8px;
+}
+.arch-attn-triangle-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--attn-dim);
+  margin-bottom: 2px;
+}
+.arch-attn-triangle-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.arch-attn-triangle-label {
+  flex: none;
+  width: 76px;
+  color: var(--attn-dim);
+}
+.arch-attn-triangle-row i {
+  flex: none;
+  width: 22px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid #cdb88f;
+  background: color-mix(in srgb, var(--attn-w) 30%, #fff);
+}
+.arch-attn-triangle-row i[data-state='blocked'] {
+  border: 1px dashed #b9b09d;
+  background: var(--attn-hatch);
+}
+.arch-attn-triangle-row[data-current] .arch-attn-triangle-label {
+  color: var(--attn-fg);
+  font-weight: 700;
+}
+.arch-attn-triangle-row[data-current] i[data-state='visible'] {
+  background: var(--attn-w);
+  border-color: var(--attn-w);
+}
+.arch-attn-triangle-now {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--attn-q);
+  margin-left: 4px;
+}
+.arch-attn-stack-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 8px;
+}
+.arch-attn-stack {
+  display: flex;
+  height: 28px;
+  border: 1px solid var(--attn-line);
+  border-radius: 6px;
+  background: var(--attn-panel-2);
+  overflow: hidden;
+}
+.arch-attn-stack i {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-right: 2px solid #fff;
+  background: color-mix(in srgb, var(--attn-v) 26%, #fff);
+  color: var(--attn-fg);
+  font-size: 12px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.arch-attn-stack i[data-selected] {
+  background: var(--attn-v);
+  color: #fff;
+  font-weight: 700;
+}
+.arch-attn-stack-total {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--attn-o);
+  text-align: right;
+}
+
+/* ── Try it, readings, worked sums ──────────────────────────────────────────────────────────────────────── */
+.arch-attn-try,
+.arch-attn-guess {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed #d6b9a0;
+  border-radius: 10px;
+  background: #fffaf2;
+}
+.arch-attn-try-head strong,
+.arch-attn-guess strong {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--attn-accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.arch-attn-try-head span,
+.arch-attn-guess span {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.arch-attn-guess {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.arch-attn-guess p {
+  flex: 1 1 280px;
+}
+.arch-attn-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.arch-attn-button,
+.arch-attn-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--attn-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--attn-fg);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.arch-attn-button span,
+.arch-attn-choice span {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.arch-attn-button:hover:not(:disabled):not(.is-disabled),
+.arch-attn-choice:hover {
+  border-color: #c9b9a0;
+}
+.arch-attn-button:disabled {
+  color: #8b867b;
+  background: var(--attn-panel-2);
+}
+.arch-attn-button.is-primary:not(:disabled) {
+  border-color: var(--attn-accent);
+  background: var(--attn-accent);
+  color: #fff;
+}
+.arch-attn-button.is-disabled {
+  border-style: dashed;
+  background: var(--attn-panel-2);
+  color: #5f5b52;
+  cursor: default;
+}
+.arch-attn-choice[data-role] {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 16px;
+  font-style: italic;
+  color: var(--attn-role);
+}
+.arch-attn-choice[data-role] span {
+  font-family: inherit;
+  font-style: normal;
+  color: var(--attn-dim);
+}
+.arch-attn-choice[aria-pressed='true'] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-choice[aria-pressed='true']::before {
+  content: '✓';
+  font-family: inherit;
+  font-style: normal;
+  color: var(--attn-accent);
+}
+.arch-attn-reading,
+.arch-attn-note,
+.arch-attn-legendline,
+.arch-attn-headline {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--attn-dim);
+}
+.arch-attn-headline b {
+  color: var(--attn-fg);
+}
+.arch-attn-headline span {
+  color: var(--attn-dim);
+}
+.arch-attn-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.arch-attn-result span {
+  color: var(--attn-dim);
+}
+.arch-attn-worked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #eee7da;
+  border-radius: 9px;
+  background: #fff;
+}
+.arch-attn-equation {
+  font-size: 15px;
+  line-height: 1.9;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.arch-attn-equation span {
+  white-space: nowrap;
+}
+.arch-attn-sums {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+.arch-attn-sums li span {
+  white-space: nowrap;
+}
+.arch-attn-sums.is-terms li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px dashed #eee7da;
+}
+.arch-attn-sums.is-terms li span {
+  white-space: normal;
+}
+.arch-attn-sums.is-terms li span:first-child {
+  color: var(--attn-dim);
+}
+.arch-attn-sums.is-terms li span:last-child {
+  text-align: right;
+}
+.arch-attn-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.arch-attn-matrix {
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.arch-attn-matrix th,
+.arch-attn-matrix td {
+  min-width: 34px;
+  padding: 4px 7px;
+  border: 1px solid #ece6d9;
+  text-align: center;
+  white-space: nowrap;
+}
+.arch-attn-matrix th {
+  background: var(--attn-panel-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--attn-dim);
+}
+.arch-attn-matrix td[data-zero] {
+  color: #8b867b;
+}
+.arch-attn-matrix td[data-group-start] {
+  border-left: 2px solid #cfc5b2;
+}
+.arch-attn-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: var(--attn-role);
+  vertical-align: -2px;
+}
+.arch-attn-swatch[data-role='mask'] {
+  border: 1px dashed #b9b09d;
+  background: var(--attn-hatch);
+}
+.arch-attn-details {
+  border: 1px solid var(--attn-line);
+  border-radius: 10px;
+  background: #faf8f3;
+  padding: 0 12px;
+}
+.arch-attn-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.arch-attn-details > summary::before {
+  content: '▸';
+  margin-right: 8px;
+  color: var(--attn-accent);
+}
+.arch-attn-details[open] > summary::before {
+  content: '▾';
+}
+.arch-attn-details > summary::-webkit-details-marker {
+  display: none;
+}
+.arch-attn-details > :not(summary) {
+  margin-bottom: 12px;
+}
+.arch-attn-about ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #4d4a43;
+}
+
+/* ── Prev / Next ────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.arch-attn-nav .arch-attn-button {
+  min-width: 112px;
+}
+.arch-attn-nav-progress {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--attn-dim);
+}
+.arch-attn-hint {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-hint kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 5px;
+  border: 1px solid #cfc5b2;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: center;
+  color: var(--attn-fg);
+}
+
+/* ── Formula strip ──────────────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arch-attn-formula-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--attn-panel-2);
+}
+.arch-attn-formula-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 20px;
+  line-height: 1.7;
+}
+.arch-attn-sym {
+  font-style: italic;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+  /* Dimmed by default: still readable, clearly quieter than the lit terms. */
+  color: #7a7468;
+}
+.arch-attn-sym.is-upright {
+  font-style: normal;
+}
+.arch-attn-sym[data-lit='true'] {
+  color: var(--attn-role, var(--attn-fg));
+  font-weight: 700;
+}
+.arch-attn-sym[data-lit='true'][data-role] {
+  background: color-mix(in srgb, var(--attn-role) 13%, #fff);
+  border-bottom-color: var(--attn-role);
+}
+.arch-attn-formula-caption {
+  font-size: 13px;
+  color: var(--attn-fg);
+}
+.arch-attn-formula-caption b {
+  font-weight: 600;
+  color: var(--attn-dim);
+}
+.arch-attn-instance {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-instance b {
+  font-weight: 600;
+}
+.arch-attn-instance code {
+  color: var(--attn-fg);
+  overflow-wrap: anywhere;
+}
+.arch-attn-shapes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.arch-attn-shapes dt {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--attn-dim);
+}
+.arch-attn-shapes dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.arch-attn-shapes code {
+  padding: 1px 7px;
+  border: 1px solid var(--attn-line);
+  border-radius: 6px;
+  background: #fffefa;
+}
+.arch-attn-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--attn-line);
+  font-size: 12.5px;
+  color: var(--attn-dim);
+}
+.arch-attn-legend b {
+  color: var(--attn-fg);
+  font-weight: 600;
+}
+
+/* ── Closing recap ──────────────────────────────────────────────────────────────────────────────────────── */
+.arch-attn-closing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #b9d8c0;
+  border-radius: 12px;
+  background: #f3f9f4;
+}
+.arch-attn-closing h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.arch-attn-closing h4 span {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--attn-dim);
+  margin-left: 6px;
+}
+.arch-attn-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  counter-reset: recap;
+}
+.arch-attn-recap li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 210px) minmax(0, 1fr);
+  gap: 2px 8px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  counter-increment: recap;
+}
+.arch-attn-recap li::before {
+  content: counter(recap);
+  font-weight: 700;
+  color: var(--attn-o);
+}
+.arch-attn-recap b {
+  font-weight: 600;
+}
+.arch-attn-onward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Breakpoints ────────────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .arch-attn-step-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    display: flex;
+    flex-direction: column;
+  }
+  /* One column: explanation, picture, Prev / Next, formula. */
+  .arch-attn-main,
+  .arch-attn-side {
+    display: contents;
+  }
+  .arch-attn-explain { order: 1; }
+  .arch-attn-figure { order: 2; }
+  .arch-attn-nav { order: 3; }
+  .arch-attn-formula { order: 4; }
+  .arch-attn-rail ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .arch-attn-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .arch-attn-sentence {
+    border-left: 0;
+    border-top: 1px solid #d8c9b6;
+    padding: 10px 0 0;
+  }
+  .arch-attn-rail-step {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 54px;
+    padding: 5px 4px;
+    text-align: center;
+  }
+  .arch-attn-rail-step span {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .arch-attn-here-flow {
+    gap: 18px;
+  }
+  .arch-attn-here-flow li {
+    padding: 4px 7px;
+  }
+  .arch-attn-here-flow li + li::before {
+    left: -15px;
+  }
+  .arch-attn-link {
+    margin-left: 0;
+  }
+  .arch-attn-step-head h3 {
+    font-size: 19px;
+  }
+  .arch-attn-step-head h3 span {
+    font-size: 15px;
+  }
+  .arch-attn-explain,
+  .arch-attn-formula {
+    padding: 12px;
+  }
+  .arch-attn-figure {
+    padding: 10px 8px;
+  }
+  .arch-attn-explain p {
+    font-size: 14.5px;
+  }
+  .arch-attn-table {
+    --attn-label: 50px;
+    border-spacing: 2px;
+  }
+  .arch-attn-table.is-heads {
+    --attn-label: 80px;
+  }
+  .arch-attn-table.is-score {
+    --attn-label: 38px;
+    border-spacing: 1px;
+  }
+  .arch-attn-table.is-score .arch-attn-role-head.is-narrow {
+    width: 38px;
+  }
+  .arch-attn-table.is-roles,
+  .arch-attn-table.is-concat {
+    --attn-label: 62px;
+  }
+  .arch-attn-corner,
+  .arch-attn-dim,
+  .arch-attn-rowhead {
+    padding: 2px 1px;
+  }
+  .arch-attn-dim-en,
+  .arch-attn-dim-zh {
+    font-size: 12px;
+  }
+  /* The score table has one more column: row labels keep only the Chinese name. */
+  .arch-attn-table.is-score .arch-attn-dim .arch-attn-dim-en,
+  .arch-attn-table.is-score .arch-attn-rowhead .arch-attn-dim-en,
+  .arch-attn-table.is-score .arch-attn-corner .arch-attn-dim-en {
+    display: none;
+  }
+  .arch-attn-token span {
+    font-size: 14px;
+  }
+  .arch-attn-cell {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+  .arch-attn-cell.is-masked small {
+    display: none;
+  }
+  .arch-attn-cell.is-masked:not(.is-compact) {
+    height: 32px;
+  }
+  .arch-attn-cell.is-bar b {
+    font-size: 12px;
+  }
+  .arch-attn-head-cell {
+    padding: 0 1px 0 0;
+  }
+  .arch-attn-head-button {
+    padding: 4px 4px;
+    min-height: 64px;
+  }
+  .arch-attn-head-button span {
+    font-size: 12px;
+  }
+  .arch-attn-head-button[aria-pressed='true'] b::after {
+    content: ' ◀';
+  }
+  .arch-attn-head-row .arch-attn-cell {
+    height: 64px;
+  }
+  .arch-attn-peak {
+    display: block;
+    margin: 0;
+    line-height: 1;
+  }
+  .arch-attn-role-head span {
+    line-height: 1.3;
+  }
+  .arch-attn-triangle,
+  .arch-attn-stacks,
+  .arch-attn-merge {
+    padding: 8px;
+  }
+  .arch-attn-stack-row {
+    grid-template-columns: 50px minmax(0, 1fr) 40px;
+    gap: 6px;
+  }
+  .arch-attn-formula-line {
+    font-size: 18px;
+  }
+  .arch-attn-equation {
+    font-size: 14px;
+  }
+  .arch-attn-nav .arch-attn-button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .arch-attn-hint {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+  .arch-attn-recap li {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+  .arch-attn-recap li span {
+    grid-column: 2;
+  }
+  .arch-attn-onward .arch-attn-button {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .arch-attn-mode {
+    padding: 8px 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-attn-mode,
+  .arch-attn-rail-step,
+  .arch-attn-token,
+  .arch-attn-button,
+  .arch-attn-choice,
+  .arch-attn-head-button {
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+  }
+  .arch-attn-sym {
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+}

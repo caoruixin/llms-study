@@ -11,8 +11,10 @@ export const TAB_PARAMS: Record<ArchitectureTab, readonly string[]> = {
   // `model`: the selected profile; `models`: up to three profiles being compared; `evo`: map | list view;
   // `cmp`: the comparison sheet is open; `beat`: the active storyline beat; `vendor` / `feature`: list filters.
   evolution: ['model', 'models', 'evo', 'cmp', 'beat', 'vendor', 'feature'],
+  // `mode`: guide | lab (see src/lib/attention/routeState.ts for how a URL without it is resolved).
+  // Guide: `lesson` (chapter), `step`, `q` (query token), `h` (head). Lab: `mechanism` … `head2`.
   // `from`: the catalog profile a mechanism link was opened from (context only; it does not open a card).
-  attention: ['mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'],
+  attention: ['mode', 'lesson', 'step', 'q', 'h', 'mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'],
   pricing: [],
 }
 

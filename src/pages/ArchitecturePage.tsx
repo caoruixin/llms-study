@@ -5,10 +5,12 @@ import TransformerDiagram from '../components/TransformerDiagram'
 import ModelEvolution from '../components/ModelEvolution'
 import { ATTENTION_EVOLUTION, ATTENTION_SUMMARY } from '../data/attention'
 import { Glossary } from '../components/architecture/Term'
-const AttentionLab = lazy(() => import('../components/architecture/AttentionLab'))
+// The Attention tab is one lazy chunk (Guide | Lab switch + the Guided lesson); the Lab itself is a second lazy chunk inside it.
+const AttentionTab = lazy(() => import('../components/architecture/attention/AttentionTab'))
 import { isPromoExpired, PRICING, PRICING_NOTES, PRICING_VERIFIED_ON } from '../data/pricing'
 import type { PriceRow } from '../data/types'
 import { paramsForTab, tabFromParams, type ArchitectureTab } from '../lib/architectureUrl'
+import { switchMode } from '../lib/attention/routeState'
 
 // Tab ids and the query params each tab owns live in src/lib/architectureUrl.ts.
 const TABS: readonly { id: ArchitectureTab; label: string }[] = [
@@ -60,8 +62,9 @@ export default function ArchitecturePage() {
     memory.current[tab] = paramsForTab(params, tab)
     setParams(paramsForTab(params, next, memory.current[next]))
   }
+  // The reference table below the tab opens a mechanism in the Lab, whichever mode is showing (`mode=lab`).
   const openMechanism = (id: string) => {
-    setParams(p => { const next = paramsForTab(p, 'attention'); next.set('mechanism', id); return next })
+    setParams(p => { const next = paramsForTab(p, 'attention'); next.set('mechanism', id); return switchMode(next, 'lab') })
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
@@ -74,7 +77,7 @@ export default function ArchitecturePage() {
 
       {tab === 'attention' && (
         <div className="space-y-4">
-          <Suspense fallback={<div className="arch-box">Loading Attention laboratory…</div>}><AttentionLab /></Suspense>
+          <Suspense fallback={<div className="arch-box">Loading Attention…</div>}><AttentionTab /></Suspense>
           <h3 className="pt-5 text-lg font-semibold">Attention reference · 机制速查</h3>
           <div className="rounded-xl border border-accent/40 bg-accent/10 p-4 text-sm leading-relaxed">
             {ATTENTION_SUMMARY}

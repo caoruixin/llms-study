@@ -16,13 +16,15 @@ npm run dev -- --host 127.0.0.1
 - 模型对比（列表视图 + 对比面板）：`/#/architecture?tab=evolution&models=deepseek-v41-flash,qwen38-flash-next`
 - 故事线第 4 步：`/#/architecture?tab=evolution&beat=sparse-read`
 - 目录列表并筛选：`/#/architecture?tab=evolution&evo=list&vendor=qwen&feature=gdn`
+- Attention 导览（默认落地）：`/#/architecture?tab=attention`；指定步骤：`/#/architecture?tab=attention&lesson=1&step=5&q=5`
+- Attention 实验室（默认状态）：`/#/architecture?tab=attention&mode=lab`
 - Head Sharing / Latent KV：`/#/architecture?tab=attention&mechanism=gqa&compare=mla&trace=2&frame=45`
 - Recurrent State：`/#/architecture?tab=attention&mechanism=gdn&compare=kda&trace=2&frame=46`
 - Cross-layer sharing：`/#/architecture?tab=attention&mechanism=csa2&trace=2&frame=44`
 - 强制二维：追加 `&view=2d`
 - 从模型卡进入机制：`/#/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash`
 
-`tab`、演进页的 `model` / `models` / `evo` / `cmp` / `beat` / `vendor` / `feature`，以及 Attention 页的 `mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view` 和 `from` 写入 hash 路由的 query，刷新和复制链接可恢复。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态（包括演进页的视图与故事节拍）。机制链接带 `from=<modelId>`（仅表示来源），不把 `model` 带进 Attention tab。
+`tab`、演进页的 `model` / `models` / `evo` / `cmp` / `beat` / `vendor` / `feature`，以及 Attention 页的 `mode`、导览的 `lesson` / `step` / `q` / `h`、实验室的 `mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view` 和 `from` 写入 hash 路由的 query，刷新和复制链接可恢复。Attention 页显示导览还是实验室，见下文「Attention 页：Guide | Lab」。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态（包括演进页的视图与故事节拍）。机制链接带 `from=<modelId>`（仅表示来源），不把 `model` 带进 Attention tab。
 
 演进页的参数（`readEvolutionState` / `evolutionParams` / `evolutionLink`，未知 id 一律忽略）：
 
@@ -56,6 +58,11 @@ npm run dev -- --host 127.0.0.1
 | `src/lib/evolution/storyline.ts` · `lineage.ts` · `compareRows.ts` · `parameterFacts.ts` · `catalogText.ts` · `catalogKnown.ts` | 节拍解析、谱系链（`lineageOf` → 主链 + 分支）、对比面板的行、只列已披露口径的参数格、叙事文字的数字与跨条目引用校验、URL 允许引用的 id |
 | `src/components/evolution/*` | `EvolutionMap`、`StorylineRail`、`ModelDossier`（`LineageStrip` / `AxisDiffList` / `ArchitectureStrip` / `ParameterFacts` / `ProvenanceDisclosure`）、`CatalogList`、`CompareTray`、`CompareSheet`、`evolution.css`（前缀 `arch-evo-`） |
 | `src/components/architecture/Term.tsx` | `Term` / `Concept`（带虚线下划线的按钮 + 弹出解释，portal 到 `<body>` 或所在的 `<dialog>`）、纯文本的 `TermLabel`、`Glossary`（先基础概念，后架构机制） |
+| `src/lib/attention/routeState.ts` | Attention 页显示导览还是实验室（`resolveAttentionRoute`）、切换时的参数裁剪（`switchMode`）、链接构造（`labHref` / `guideHref`）。不 import 实验室引擎；用到的三个常量由测试与 `engine.ts` 对齐 |
+| `src/lib/attention/lesson.ts` | 导览的数值：`LESSON_FIXTURE`、`buildLesson`（每个 Head、每个提问位置的 q / 完整打分行 / 缩放 / 掩码 / 权重 / 输出，以及 Concat 与 Wᴼ）、`dotTerms` / `projectTerms`、显示格式 |
+| `src/lib/attention/lessonSteps.ts` · `shortcuts.ts` | 导览的步骤模型（`LESSON_CHAPTERS`、`clampLessonState`、`nextLessonStep`、URL 读写）；← / → 快捷键的判定（`resolveShortcut`） |
+| `src/data/attentionLesson.ts` | 导览的全部文案（英文标题 + 中文说明）；首次出现的基础概念标记为 `Concept` |
+| `src/components/architecture/attention/*` | `AttentionTab`（Guide \| Lab 开关，实验室仍按需加载）、`GuidedLesson`、`lessonFigures`（七步的图与 Try it）、`LessonFormula`（公式条）、`attention.css`（前缀 `arch-attn-`） |
 | `src/lib/attention/engine.ts` | 确定性的投影、选择、Softmax、输出、缓存记账和 State 轨迹 |
 | `src/lib/attention/sceneGraph.ts` | 将本阶段轨迹转换为带对象 ID 的语义节点和有效路径，不重新计算 Attention |
 | `src/data/attentionTheory.ts` | 13 种机制的官方章节、已实现过程、省略项和教学公式 |
@@ -72,6 +79,66 @@ npm run dev -- --host 127.0.0.1
 Three.js 仅在 Attention tab 的 3D 视图首次加载。每次更新释放旧 geometry、material；卸载清理 RAF、ResizeObserver、DOM listeners、OrbitControls、WebGLRenderer 与 context。浏览器后台暂停播放。`prefers-reduced-motion`、初始化失败、context lost 使用同一语义图的二维界面。标签为屏幕空间 DOM，默认相机适配场景，手机纵向对照。
 
 旧 `ModelSpec` / `KVSpec` API 保持兼容。目录用 `legacyModelId` 引用旧条目；V4.1、Qwen3.8 等复杂架构不会自动进入旧显存计算器。修正原始 Llama 3 的 8K context 和 DeepSeek V3 的权重许可证，不改变旧计算器公式。
+
+## Attention 页：Guide | Lab
+
+Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 开关切换：
+
+- **Guide**（默认）：面向学习者的分步课。第 1 章 “How one head computes attention · 一个 Head 怎么算” 共七步：① Tokens become vectors ② Three roles: Q, K, V ③ Score = Q · K ④ Causal mask ⑤ ÷√d, then softmax → weights ⑥ Weighted sum of V → output ⑦ Four heads, then Concat → Wᴼ。每一步是同样的四块：图（由课程数值生成）、一段中文说明、公式条（整条 `Attention(Q,K,V) = softmax(QKᵀ/√d + mask) · V`，本步的项点亮、其余变淡，外加本步的张量形状与真实模型的尺度）、一个 “Try it · 试一试”。每一步标出它对应实验室的哪个阶段。不自动播放；不使用 WebGL、KaTeX 或 framer-motion；Reduce Motion 下所有状态变化都是即时的。
+- **Lab**：原有的 Trace v2 实验室，`AttentionLab.tsx` / `TraceScene.tsx` 在这一步没有改动。导览模式下不请求实验室和 three.js 的 chunk。
+
+### 路由（`src/lib/attention/routeState.ts`）
+
+`resolveAttentionRoute(params)` 按顺序判断：
+
+| 顺序 | 条件 | 结果 |
+| --- | --- | --- |
+| 1 | `mode=guide` 或 `mode=lab` | 按 `mode` |
+| 2 | 有 `lesson` | Guide |
+| 3 | 有 `mechanism` / `compare` / `head` / `head2` / `view` 之一，或 `frame` 按实验室的读法大于 0（Trace v2 为 1–47；不带 `trace=2` 的旧链接为 1–39） | Lab |
+| 4 | 其余 | Guide |
+
+所以 `?tab=attention` 和 `?tab=attention&trace=2&frame=0`（实验室为自己的默认状态写回的 URL，旧书签）进入导览；Guide 出现之前的所有深链接仍然打开实验室并保持原状态，包括本文档「本地验收」里的每一条、演进页的机制标签与故事节拍链接（`mechanism=X&from=…`）、`trace=2&frame=17`、不带 `trace` 的旧链接、`view=2d`、`head=`。
+
+| URL | 模式 |
+| --- | --- |
+| `tab=attention` | Guide，第 1 步 |
+| `tab=attention&trace=2&frame=0` | Guide（并把残留的 `trace` / `frame` 去掉） |
+| `tab=attention&lesson=1&step=5&q=3` | Guide，第 5 步，提问词 t3 |
+| `tab=attention&mode=lab` | Lab，默认状态 |
+| `tab=attention&mechanism=kda&trace=2&frame=45` | Lab |
+| `tab=attention&mechanism=gqa&compare=mla` | Lab |
+| `tab=attention&mechanism=csa2&from=deepseek-v41-flash` | Lab |
+| `tab=attention&trace=2&frame=17` · `tab=attention&frame=37` | Lab |
+| `tab=attention&view=2d` · `tab=attention&head=3` | Lab |
+| `tab=attention&mode=guide&mechanism=kda` | Guide（`mode` 优先） |
+
+- **实验室里的 URL 总带 `mode=lab`。** 实验室挂载约 400 ms 后会自己写回 `trace=2&frame=N`；回到第 0 帧或关掉 2D 视图后，URL 里就不再有任何「只属于实验室」的参数，按规则 4 会被当成导览。因此经开关进入实验室时写 `mode=lab`，从旧链接进入时由 `AttentionTab` 用 replace 补上 `mode=lab`（状态不变，只多一个参数）。
+- **切换模式会去掉另一种模式的参数**（`switchMode`）：导览的 URL 里没有 `trace` / `frame`，实验室的 URL 里没有 `lesson` / `step`；`from` 保留。页面内记住两种模式各自的上一次状态，来回切换时恢复。
+- **历史记录**：模式内的更新用 replace；切换模式 push 一条，所以浏览器 Back 回到刚才的课程步骤。下方「机制速查」表格的 Open lab（`openMechanism`）写 `mode=lab&mechanism=<id>`。
+- 导览参数：`lesson`（章，从 1 起；目前只有第 1 章）、`step`（从 1 起）、`q`（提问词，1–6，对应界面上的 t1–t6，默认 5 即「它」）、`h`（Head，0–3，对应 H0–H3，只在第 7 步使用，默认 0）。`q` / `h` 为默认值时不写入 URL。非法或越界的值被夹到最近的合法值，并把 URL 改写成页面实际显示的状态。
+- 应用内进入实验室的新链接用 `labHref(id?, { frame, compare, from, … })`（带 `mode=lab`）；`attentionLabLink` 保持原样（不带 `mode`，靠 `mechanism` 进入实验室）。
+
+### 课程数值与保真说明（`src/lib/attention/lesson.ts`）
+
+界面顶部有一行固定说明：**Teaching values, not model weights · 教学数值，不是真实模型权重——数字是为了能手算而设计的，计算步骤和真实模型一样。**
+
+- 句子：「小猫 追 老鼠 因为 它 饿」（t1–t6），默认提问词是「它」。向量 4 维，四个位置起了名字：animal 动物 / doer 主动方 / action 动作（「饿」这种状态也放在这一维）/ link 连接词。
+- 词向量的每个数最多一位小数；W_Q / W_K / W_V 全部是整数矩阵，所以 q / k / v 仍是一位小数，每个分数是四个两位小数乘积之和，可以手算；√d = 2。Wᴼ 是 4 × 16，只含 0、0.5、1。
+- 四个 Head 各有一个明确的意图，并且对「它」各自最关注一个不同的词：H0 “Who is it? · 指代” → 小猫（0.59），H1 “What happened? · 动作” → 追（0.73），H2 “Who else? · 另一方” → 老鼠（0.54），H3 “Linking word · 连接词” → 因为（0.71）。第 1–6 步始终用 H0；第 7 步并排显示四个 Head。
+- 手算示例（H0，提问词「它」）：q = [1.0, 2.0, −1.0, −1.0]，k(小猫) = [1.0, 1.8, 0.0, 0.0]，分数 = 1.0×1.0 + 2.0×1.8 + (−1.0)×0.0 + (−1.0)×0.0 = 4.6；整行分数 [4.6, −0.6, 1.4, −1.1, 2.5, −0.7]，÷2 后 [2.3, −0.3, 0.7, −0.55, 1.25, −0.35]，「饿」被掩码，Softmax 得 [0.594, 0.044, 0.120, 0.034, 0.208, 0]。
+- **真实的部分**：投影（列向量约定 `y = W x`）、点积、÷√d、因果掩码、Softmax、对 V 加权求和、Concat、Wᴼ。`buildLesson` 为每个提问位置计算**全部六个** token 的分数（包括还没出现的），掩码这一步才有东西可挡；因果行与实验室引擎的 `attend` 在前缀上逐数一致（测试核对）。
+- **为讲解而做的简化**：维度有名字，且投影后仍在同一组有名字的维度里（真实模型的维度没有名字）；词向量里已经带了一点句子信息（「小猫」是主动方），真实模型里这来自位置编码和前面的层；四个 Head 的意图是手工设计的；课程里没有位置编码，所以没有「看前一个词」这种按位置工作的 Head（H3 找的是连接词，对「它」来说恰好是前一个词）；每个 Head 用 4 维、Concat 为 16 维再投影回 4 维（与实验室相同的扩张式教学投影）；省略 bias、Residual、归一化和 FFN。部分（Head，提问词）组合的权重接近平均，表示这个 Head 对这个词没有明显偏好。
+- 课程用自己的句子和数值，不复用实验室的 8 个 token：两边的数字因此不会被误认为应当相同。`lesson.ts` 不 import 实验室引擎（导览 chunk 里不带引擎），自带的 `project` / `softmax` 由测试与引擎的同名函数逐数核对。
+
+### 交互与无障碍
+
+- 步骤条（1–7，当前步 `aria-current="step"`）、图下方的 Prev / Next（内联，不固定在底部）、“Step 3 of 7”。
+- 键盘 ← / → 在整个 tab 上换步；以下情况不处理：按着修饰键、事件已被处理（`defaultPrevented`）、目标是 input / select / textarea / 滑块、在 `[role=tablist]`（页面顶部的 tab 条自己用方向键切换）或对话框 / 弹层内。判定在纯函数 `resolveShortcut` 里。
+- 换步后焦点移到该步标题；只有标题不在可视区域（或被吸顶导航遮住）时才滚动。`aria-live="polite"` 播报 “Step 3 of 7: Score = Q · K”。
+- 每张图的表头都是六个 token 按钮：点任何一个就把它设为提问词（写入 `q`），所有步骤按它重算。
+- 图主要是表格（数字本身就是文本）；连线图、三角掩码图和堆叠条带 `role="img"` 与文字摘要。颜色角色全课一致：Q、K、V、score / weight、output 各一种颜色；被掩码的区域用斜线底纹并写明 −∞，不单靠颜色。
+- Q、K、V、attention head、dot product、softmax、causal mask、attention weight 加入 `CONCEPTS`，在课文首次出现处是可点开的 `Concept`。
 
 ## 演进页的叙事数据
 
@@ -171,12 +238,12 @@ Lookup memory 为独立权重估算 `parameters × assumed_bits / 8`，不随请
 
 ```bash
 npm run typecheck
-npx vitest run src/data src/lib/evolution src/lib/architectureUrl.test.ts src/components/architecture/Term.test.ts src/lib/attention/engine.test.ts src/lib/attention/sceneGraph.test.ts
+npx vitest run src/data src/lib/evolution src/lib/architectureUrl.test.ts src/components/architecture src/lib/attention
 npm test
 npm run build
 ```
 
-浏览器回归分成两个脚本：
+浏览器回归分成三个脚本：
 
 - **演进页**：`scripts/evolution-repro.mjs`（Node Playwright，仓库已固定 1.52，只跑 Chromium）。
 
@@ -186,9 +253,18 @@ npm run build
   ```
 
   覆盖：默认演进图（30 个节点、17 条连线、标签不重叠不截断、文字 ≥12px）、选中节点 → 底部提示行与档案（段落顺序、状态徽标、折叠的「N axes unchanged」、默认收起的 Evidence & sources、Baseline 切换）、谱系条（链的顺序与徽标、分支、当前项 `aria-current`、点击切换模型且保留视图与节拍、无谱系的提示）、键盘导航（方向键 / Home / End / Enter / Space / Esc 与 roving tabindex）、故事节拍高亮与 Prev / Next、旧链接（`model=`、`models=a,b`）与未知 id、列表视图的搜索与写入 URL 的 vendor / feature 筛选、0 结果、按厂商分组、对比托盘 → 面板 → Esc / Back 关闭、只看差异、Term 弹层（打开 / Esc / 焦点归还 / 对话框内）、机制链接进入 Attention tab（带 `mechanism` + `from`、不带 `model`）与 tab 往返恢复 `evo` / `beat`、900px 下图在自己的盒子里横向滚动且泳道表头吸附、390×844 两个视图无横向溢出（紧凑圆点图、触控目标 ≥40px、托盘在底部 tab 栏之上、对比面板按维度堆叠、Term 底部抽屉），以及 `reducedMotion: 'reduce'` 下整套桌面流程重跑一遍。脚本里的断言都轮询等待：URL 状态由 React Router 放在 transition 里提交，DOM 会比点击晚几帧。
-- **Attention 页**：`scripts/architecture-repro.py`（Python Playwright，Chromium + WebKit）。其中原有的演进页断言已移到上面的脚本，只保留「带 `from=` 进入 Attention tab、不夹带演进页参数」这一条交接检查。
+- **Attention 导览与 Guide | Lab 路由**：`scripts/attention-guide-repro.mjs`（Node Playwright，只跑 Chromium）。
 
-Attention 页的脚本使用 Python Playwright 1.52（与仓库既有浏览器版本一致）：
+  ```bash
+  # 先运行 npm run dev；默认 http://localhost:5173，也可传入地址或设 ATTENTION_BASE
+  node scripts/attention-guide-repro.mjs [baseUrl] [--shots <截图目录>]
+  ```
+
+  脚本通过 Vite 的 SSR loader 直接加载 `src/lib/attention/lesson.ts`，屏幕上的每个数字都与 `buildLesson(LESSON_FIXTURE)` 比较（脚本里没有第二份算法）。覆盖：`tab=attention` 与旧书签 `trace=2&frame=0` 进入导览；七步分别经步骤条、Next / Prev、← / → 到达，标题、进度、实验室阶段、公式条点亮的项、焦点与播报；每一步的图与 Try it（投影逐行、先猜再看、点分数看算式、掩码三角与前后挪动、缩放开关、逐 token 贡献、四个 Head 与 Concat / Wᴼ）；换提问词后各步重算；刷新与分享链接恢复 `step` / `q` / `h`，非法值被夹住；← / → 不抢页面 tab 条、滑块、select、文本框和 Concept 弹层的方向键；tab 往返恢复课程步骤；导览模式下没有 `canvas`、不请求实验室与 three.js；模式切换 push 一条历史、实验室写回 `frame` 和刷新后仍在实验室、Back 回到原步骤；所有旧链接与本文档里的 Attention 链接仍打开实验室且状态不变；课程末尾的 Open in the Lab、机制速查表、演进页的机制标签与故事节拍链接都进入实验室；390×844 下每一步无横向溢出、文字 ≥12px、触控目标 ≥40px；`reducedMotion: 'reduce'` 下整套桌面流程重跑，且没有任何元素带 transition / animation、页面不会自己前进。
+  「实验室已打开时，页内跳到一条旧链接后帧位置正确」这一条只在生产构建上断言：dev server 的 React StrictMode 会把组件渲染两次，`AttentionLab.tsx` 在渲染期间同步播放位置的写法在第二次渲染时丢失（加入导览之前的提交在 dev 下表现相同，生产构建正常）。
+- **Attention 实验室**：`scripts/architecture-repro.py`（Python Playwright，Chromium + WebKit）。其中原有的演进页断言已移到上面的脚本，只保留「带 `from=` 进入 Attention tab、不夹带演进页参数」这一条交接检查。脚本里的每次跳转都带 `mechanism`，按路由规则 3 进入实验室，因此加入导览后脚本本身不需要改动；实验室里的 URL 现在会多出 `mode=lab`，脚本的 URL 断言（`trace=2`、`head=3`、`frame=N(&|$)`、不含 `model=` / `evo=`）不受影响。
+
+Attention 实验室的脚本使用 Python Playwright 1.52（与仓库既有浏览器版本一致）：
 
 ```bash
 python3 -m venv /tmp/architecture-qa

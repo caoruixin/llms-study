@@ -67,7 +67,10 @@ export const TERM_PLAIN: Partial<Record<TermId, string>> = {
 
 // Background concepts a learner needs before the mechanisms above. Deliberately NOT part of TERMS / TermId:
 // TERMS feeds the catalog's Architecture-feature filter, and MechanismId is coupled to the Attention lab engine.
-export type ConceptId = 'kv-cache' | 'prefill' | 'decode' | 'total-active' | 'moe-router' | 'rmsnorm' | 'pre-norm' | 'swiglu' | 'rope-basics' | 'low-bit' | 'qat' | 'ablation' | 'draft-head' | 'linear-attention' | 'context-window' | 'top-k'
+export type ConceptId =
+  // Attention basics, taught step by step in the Guided lesson of the Attention tab.
+  | 'query' | 'key' | 'value' | 'attention-head' | 'dot-product' | 'softmax' | 'causal-mask' | 'attention-weight'
+  | 'kv-cache' | 'prefill' | 'decode' | 'total-active' | 'moe-router' | 'rmsnorm' | 'pre-norm' | 'swiglu' | 'rope-basics' | 'low-bit' | 'qat' | 'ablation' | 'draft-head' | 'linear-attention' | 'context-window' | 'top-k'
 export interface ArchitectureConcept {
   id: ConceptId
   english: string
@@ -76,6 +79,14 @@ export interface ArchitectureConcept {
 }
 const concept = (id: ConceptId, english: string, chinese: string, explanation: string): ArchitectureConcept => ({ id, english, chinese, explanation })
 export const CONCEPTS: Record<ConceptId, ArchitectureConcept> = {
+  query: concept('query', 'Query (Q)', '查询向量', '一个 token 在注意力里「提问」用的向量，表示它想从别的 token 那里找什么。由 token 向量乘一个学出来的矩阵 W_Q 得到。'),
+  key: concept('key', 'Key (K)', '键向量', '每个 token 拿出来「被匹配」的向量，表示它能被什么样的提问找到。提问的 Query 和每个 token 的 Key 做点积，得到分数。'),
+  value: concept('value', 'Value (V)', '值向量', '每个 token 真正交出去的内容。分数只决定权重；最后被加权求和、写进输出的是 Value，不是 Key。'),
+  'attention-head': concept('attention-head', 'Attention Head', '注意力头', '一套独立的 W_Q / W_K / W_V，按自己的方式算一遍注意力。一层里有多个 head 同时计算，各自关注不同的关系，输出拼接后再经 Wᴼ 合成一个向量。'),
+  'dot-product': concept('dot-product', 'Dot Product', '点积', '两个一样长的向量，对应位置相乘再全部加起来，得到一个数。两个向量方向越一致、数值越大，这个数越大；注意力用它给「提问」和「被找」的匹配程度打分。'),
+  softmax: concept('softmax', 'Softmax', '归一化指数函数', '把一排任意大小的分数变成一排 0 到 1 之间、加起来等于 1 的数：分数越高占的份额越大，分数为 −∞ 的份额正好是 0。'),
+  'causal-mask': concept('causal-mask', 'Causal Mask', '因果掩码', '生成文字的模型不能读还没写出来的词。因果掩码把每个 token 之后的位置的分数改成 −∞，所以它只能看自己和前面的 token。'),
+  'attention-weight': concept('attention-weight', 'Attention Weight', '注意力权重', 'Softmax 之后的那排数：一个 token 把注意力分给每个可见 token 的比例，加起来等于 1。权重越大，那个 token 的 Value 在输出里占得越多。'),
   'kv-cache': concept('kv-cache', 'KV Cache', 'KV 缓存', '生成时把每个已处理 token 的 Key / Value 存下来，后面的 token 直接读取，不必重算。它是每个请求自己的运行时状态，通常随上下文变长而变大。'),
   prefill: concept('prefill', 'Prefill', '预填充', '把已有的输入一次性送进模型、建立缓存的阶段；输入里的各个位置可以并行计算。'),
   decode: concept('decode', 'Decode', '逐 token 解码', '在已有缓存的基础上一次生成一个 token 的阶段；每生成一个，就把它的状态追加进缓存。'),

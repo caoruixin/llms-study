@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CONCEPTS, CONCEPT_IDS, MECHANISMS, TERMS, TERM_PLAIN, type ConceptId } from './architectureTerms'
 import type { TermId } from './architectureTypes'
 
-const EXPECTED_CONCEPTS: ConceptId[] = ['kv-cache', 'prefill', 'decode', 'total-active', 'moe-router', 'rmsnorm', 'pre-norm', 'swiglu', 'rope-basics', 'low-bit', 'qat', 'ablation', 'draft-head', 'linear-attention', 'context-window', 'top-k']
+const EXPECTED_CONCEPTS: ConceptId[] = ['query', 'key', 'value', 'attention-head', 'dot-product', 'softmax', 'causal-mask', 'attention-weight', 'kv-cache', 'prefill', 'decode', 'total-active', 'moe-router', 'rmsnorm', 'pre-norm', 'swiglu', 'rope-basics', 'low-bit', 'qat', 'ablation', 'draft-head', 'linear-attention', 'context-window', 'top-k']
 const numbers = (text: string) => text.match(/\d+(?:\.\d+)?/g) ?? []
 
 describe('Background concepts', () => {
