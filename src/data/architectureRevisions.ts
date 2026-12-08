@@ -1,4 +1,6 @@
-// Official repository metadata verified via the Hugging Face API. Upload timestamps are NOT release dates.
+// Official repository metadata verified via the Hugging Face API (`node scripts/architecture-revisions.mjs <repo>`).
+// Upload timestamps are NOT release dates. Entries keep the revision and date of the pass that actually read them:
+// the 2026-09-12 pins were not re-read on 2026-12-07, even where the repository has moved on since.
 export const WEIGHT_REVISIONS: Record<string, { revision: string; verifiedOn: string; weightFiles: number }> = {
   "meta-llama/Meta-Llama-3-70B": {
     "revision": "c82494877ce7f6d7d317c56ec081328e382c72fe",
@@ -114,5 +116,45 @@ export const WEIGHT_REVISIONS: Record<string, { revision: string; verifiedOn: st
     "revision": "22b2b868a15677cfa6061277ed2f653d1349a9ab",
     "verifiedOn": "2026-09-12",
     "weightFiles": 6
+  },
+  "deepseek-ai/DeepSeek-V4.1-Flash-1017": {
+    "revision": "08c8657f02291e11b6f6b63e0e16014f8e748518",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 48
+  },
+  "deepseek-ai/DeepSeek-V4-Flash-Vision-Exp": {
+    "revision": "6821d6ad3681a4b137b066b76094fa82ebd0a380",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 48
+  },
+  "Qwen/Qwen4-35B-A3B": {
+    "revision": "e45bb9529f2e6c3f4c2c91984926a3e1619f296d",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 33
+  },
+  "Qwen/Qwen3.8-27B": {
+    "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 18
+  },
+  "MiniMaxAI/MiniMax-M3.1-Flash": {
+    "revision": "ce7f4df87d2e05262f5775f373dac4772f134041",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 49
+  },
+  "moonshotai/Kimi-K3.1-Pro": {
+    "revision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 96
+  },
+  "mistralai/Mistral-Large-4-1T-A52B": {
+    "revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 54
+  },
+  "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16": {
+    "revision": "fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe",
+    "verifiedOn": "2026-12-07",
+    "weightFiles": 64
   }
 }

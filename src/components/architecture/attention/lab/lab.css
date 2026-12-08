@@ -1,0 +1,1542 @@
+/* Attention Lab. Prefix: arch-lab-. Imported only by the lazy Lab chunk (lab/AttentionLab.tsx).
+   The Lab renders inside .arch-attn, so the Guide's role colours (--attn-q …) are available; fallbacks are given.
+   Rules of the file: every text is 12px or larger and every control at least 40px, on every breakpoint; nothing
+   depends on motion — the few decorative transitions sit in prefers-reduced-motion: no-preference at the end.
+   Colour semantics (see labColors.ts and Legend.tsx): head = hue, KV group = position, storage type = pattern. */
+.architecture-lab.arch-lab-root {
+  --lab-line: var(--attn-line, #e3ded1);
+  --lab-dim: var(--attn-dim, #6e6a60);
+  --lab-fg: var(--attn-fg, #211f1a);
+  --lab-panel-2: var(--attn-panel-2, #f6f3ea);
+  --lab-accent: var(--attn-accent, #9e2b3a);
+  --lab-pad: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--lab-fg);
+}
+.arch-lab-root p,
+.arch-lab-root ol,
+.arch-lab-root ul,
+.arch-lab-root dl,
+.arch-lab-root dd,
+.arch-lab-root h2,
+.arch-lab-root h3,
+.arch-lab-root h4 {
+  margin: 0;
+  padding: 0;
+}
+.arch-lab-root ol,
+.arch-lab-root ul {
+  list-style: none;
+}
+.architecture-lab.arch-lab-root label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lab-dim);
+}
+.architecture-lab.arch-lab-root select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--lab-fg);
+  font: inherit;
+  font-size: 13.5px;
+  max-width: 100%;
+}
+.architecture-lab.arch-lab-root input[type='range'] {
+  width: 100%;
+  height: 40px;
+  accent-color: var(--lab-accent);
+  cursor: pointer;
+}
+.architecture-lab.arch-lab-root table {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.architecture-lab.arch-lab-root th,
+.architecture-lab.arch-lab-root td {
+  padding: 7px 8px;
+}
+.arch-lab-root .arch-muted,
+.arch-lab-root .arch-note {
+  font-size: 12.5px;
+}
+.arch-lab-root code,
+.arch-lab-root pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+.arch-lab-root kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 5px;
+  border: 1px solid #cfc5b2;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: center;
+  color: var(--lab-fg);
+}
+.arch-lab-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid var(--lab-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--lab-fg);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.arch-lab-button span {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.arch-lab-button:hover:not(:disabled) {
+  border-color: #c9b9a0;
+}
+.arch-lab-button.is-primary {
+  min-width: 96px;
+  border-color: var(--lab-accent);
+  background: var(--lab-accent);
+  color: #fff;
+}
+.arch-lab-button[aria-pressed='true'] {
+  border-color: var(--lab-accent);
+  background: #fdf5f5;
+  color: var(--lab-accent);
+  box-shadow: inset 0 0 0 1px var(--lab-accent);
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 28px;
+  padding: 6px 2px 0;
+}
+.arch-lab-eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--lab-accent);
+}
+.arch-lab-hero h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(21px, 2.1vw, 29px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.arch-lab-hero p {
+  max-width: 760px;
+  color: var(--lab-dim);
+  line-height: 1.7;
+}
+.arch-lab-deep-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: none;
+  min-width: 150px;
+  min-height: 44px;
+  padding-left: 22px;
+  border-left: 1px solid #d8c9b6;
+  font-size: 14px;
+  font-weight: 600;
+}
+.arch-lab-deep-link span {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--lab-dim);
+}
+
+/* ── Toolbar ────────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.arch-lab-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.arch-lab-selectors > label {
+  flex: 1 1 220px;
+}
+.arch-lab-view {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--lab-panel-2);
+}
+.arch-lab-view button {
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--lab-dim);
+}
+.arch-lab-view button span {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.arch-lab-view button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--lab-accent);
+  box-shadow: 0 1px 4px rgba(68, 34, 17, 0.12);
+}
+.arch-lab-view button[aria-pressed='true']::before {
+  content: '● ';
+}
+.arch-lab-notice {
+  padding: 8px 12px;
+  border-left: 3px solid #c4a675;
+  background: var(--lab-panel-2);
+  font-size: 13px;
+  color: #5c4d38;
+}
+.arch-lab-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+
+/* ── Playback ───────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-playback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.arch-lab-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.arch-lab-readout {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 13.5px;
+  color: #6b5433;
+}
+.arch-lab-readout b {
+  color: var(--lab-fg);
+}
+.arch-lab-readout span {
+  font-weight: 700;
+  color: var(--lab-accent);
+  font-variant-numeric: tabular-nums;
+}
+.architecture-lab.arch-lab-root label.arch-lab-speed {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.architecture-lab.arch-lab-root label.arch-lab-slider {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.arch-lab-slider span {
+  flex: none;
+}
+.arch-lab-progress {
+  height: 3px;
+  background: #eee6d7;
+  visibility: hidden;
+}
+.arch-lab-progress[data-active] {
+  visibility: visible;
+}
+.arch-lab-progress span {
+  display: block;
+  height: 100%;
+  background: var(--lab-accent);
+}
+.arch-lab-phase-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.arch-lab-phase-row > div {
+  display: flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--lab-panel-2);
+}
+.arch-lab-phase-row > div button {
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-phase-row > div button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--lab-accent);
+  font-weight: 650;
+  box-shadow: 0 1px 4px rgba(68, 34, 17, 0.12);
+}
+.arch-lab-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-hints i {
+  font-style: normal;
+}
+.arch-lab-help-button {
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--lab-fg);
+}
+.arch-lab-help-button span {
+  font-weight: 400;
+}
+.arch-lab-help {
+  padding: 12px 14px;
+  border: 1px solid var(--lab-line);
+  border-radius: 12px;
+  background: #fffefa;
+  font-size: 13px;
+}
+.arch-lab-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.arch-lab-help dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 5px 0;
+  border-top: 1px dashed var(--lab-line);
+}
+.arch-lab-help dt {
+  flex: 0 0 120px;
+}
+.arch-lab-help p {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-disclaimer {
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+
+/* ── Panels ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.arch-lab-panels.is-comparing {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.arch-lab-panels.is-comparing .arch-lab-panel {
+  --lab-pad: 14px;
+}
+.arch-lab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px var(--lab-pad) 0;
+  border: 1px solid var(--lab-line);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.arch-lab-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+.arch-lab-panel-head h3 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+/* The mechanism name opens its definition: an independent control, so it gets a full-height target. */
+.arch-lab-panel-head h3 button.arch-term {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+}
+.arch-lab-panel-chinese {
+  font-size: 13px;
+  color: var(--lab-dim);
+}
+.arch-lab-fidelity {
+  flex: 1 1 260px;
+  max-width: 460px;
+  padding: 6px 10px;
+  border: 1px solid #cde1d8;
+  border-radius: 8px;
+  background: #eff8f4;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #3d5c52;
+}
+.arch-lab-fidelity b {
+  display: block;
+  color: #0f6b69;
+}
+.arch-lab-fidelity.is-teaching {
+  border-color: #ebdfbf;
+  background: #faf5e9;
+  color: #6b5a33;
+}
+.arch-lab-fidelity.is-teaching b {
+  color: #7d5c14;
+}
+.arch-lab-fidelity.is-structure {
+  border-color: #e2d6b4;
+  background: #f5edd8;
+  color: #6b5a33;
+}
+.arch-lab-fidelity.is-structure b {
+  color: #6f5712;
+}
+.arch-lab-intuition {
+  font-size: 13.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* The token strip adapts to the width of the PANEL (a comparison halves it), not of the viewport. */
+  container-type: inline-size;
+}
+.arch-lab-nav-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lab-dim);
+}
+.arch-lab-nav-label + * {
+  margin-bottom: 4px;
+}
+.arch-lab-stages {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.arch-lab-stages button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--lab-panel-2);
+  color: var(--lab-fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.arch-lab-stages button small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--lab-dim);
+}
+.arch-lab-stages button em {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--lab-dim);
+}
+.arch-lab-stages button[data-empty] {
+  border: 1px dashed #c9bfa9;
+  background: #fff;
+  color: var(--lab-dim);
+}
+.arch-lab-stages button.is-current {
+  border-color: var(--lab-accent);
+  background: var(--lab-accent);
+  color: #fff;
+}
+.arch-lab-stages button.is-current small,
+.arch-lab-stages button.is-current em {
+  color: #f1d9dc;
+}
+.arch-lab-tokens {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.arch-lab-tokens button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 3px 1px;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  background: #fffdf8;
+  color: var(--lab-fg);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow: hidden;
+}
+.arch-lab-tokens button small {
+  font-size: 12px;
+  color: var(--lab-dim);
+}
+.arch-lab-tokens button span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.arch-lab-token-short {
+  display: none;
+}
+/* Too narrow for the longest token: show its authored short form (never an ellipsis). */
+@container (max-width: 600px) {
+  .arch-lab-tokens button[data-short] .arch-lab-token-full {
+    display: none;
+  }
+  .arch-lab-tokens button[data-short] .arch-lab-token-short {
+    display: inline;
+  }
+}
+/* Too narrow for eight 40px buttons in a row (a 360px phone): two rows of four. */
+@container (max-width: 343px) {
+  .arch-lab-tokens {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.arch-lab-tokens button.is-current {
+  border-color: var(--lab-accent);
+  background: #fdf5f5;
+  color: var(--lab-accent);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--lab-accent);
+}
+.arch-lab-tokens button.is-future {
+  border-style: dashed;
+  color: var(--lab-dim);
+}
+
+/* ── 2D diagram ─────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-diagram {
+  position: relative;
+  min-height: 120px;
+  /* The page scrolls normally over the diagram; nothing here captures touch. */
+  overflow-x: auto;
+}
+.arch-lab-diagram svg {
+  display: block;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.arch-lab-diagram text {
+  font-size: 12px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  fill: #211f1a;
+}
+.arch-lab-diagram text.is-sub {
+  font-weight: 400;
+  fill: #6e6a60;
+}
+.arch-lab-header.is-column text {
+  fill: #6e6a60;
+}
+.arch-lab-header.is-column text.is-sub {
+  fill: #211f1a;
+  /* Medium, not semibold: on a 360px phone a column is 33px and "Cache" has to fit in it. */
+  font-weight: 500;
+}
+.arch-lab-header.is-current text,
+.arch-lab-header.is-current text.is-sub {
+  fill: var(--lab-accent);
+  font-weight: 700;
+}
+.arch-lab-header.is-future text,
+.arch-lab-header.is-future text.is-sub {
+  fill: #8b867b;
+  font-weight: 400;
+}
+.arch-lab-header.is-band text,
+.arch-lab-header.is-note text,
+.arch-lab-masked text {
+  text-anchor: start;
+}
+.arch-lab-header.is-band text {
+  fill: #7d5c14;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.arch-lab-header.is-row text {
+  fill: #5f5b52;
+}
+.arch-lab-header.is-note text {
+  fill: #6f5712;
+  font-weight: 700;
+}
+.arch-lab-header.is-interactive,
+.arch-lab-node.is-interactive,
+.arch-lab-colhit {
+  cursor: pointer;
+}
+.arch-lab-colhit {
+  fill: transparent;
+}
+.arch-lab-colhit:hover {
+  fill: rgba(158, 43, 58, 0.05);
+}
+.arch-lab-current {
+  fill: rgba(158, 43, 58, 0.06);
+  stroke: rgba(158, 43, 58, 0.28);
+  stroke-width: 1;
+}
+.arch-lab-masked text {
+  fill: #5f5b52;
+  font-weight: 600;
+}
+/* A pending or evicted box has no fill; its whole area must still be clickable. */
+.arch-lab-node > rect:first-child {
+  pointer-events: all;
+}
+.arch-lab-node.is-interactive:hover > rect:first-child {
+  stroke-width: 2;
+}
+.arch-lab-ring {
+  fill: none;
+  stroke: #c78737;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.arch-lab-edge {
+  pointer-events: none;
+}
+.arch-lab-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 240px;
+  padding: 7px 10px;
+  border: 1px solid #d8ccb6;
+  border-radius: 9px;
+  background: #fffefa;
+  box-shadow: 0 8px 22px rgba(49, 35, 21, 0.16);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lab-dim);
+  pointer-events: none;
+}
+.arch-lab-tip strong {
+  font-size: 13px;
+  color: var(--lab-fg);
+}
+.arch-lab-diagram-hint {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-diagram-hint b {
+  color: var(--lab-fg);
+}
+.arch-lab-panel > p.arch-lab-diagram-hint {
+  margin-top: -4px;
+}
+
+/* ── Under the diagram: focus, inspect, legend ──────────────────────────────────────────────────────────── */
+.arch-lab-under {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.arch-lab-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.arch-lab-tools > label {
+  flex: 1 1 200px;
+}
+.arch-lab-selected {
+  font-size: 12.5px;
+  color: var(--lab-dim);
+  overflow-wrap: anywhere;
+}
+.arch-lab-selected b {
+  color: var(--lab-fg);
+}
+.arch-lab-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--lab-line);
+  border-radius: 10px;
+  background: #fffefa;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-legend b {
+  color: var(--lab-fg);
+  font-weight: 600;
+}
+.arch-lab-legend-heads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.arch-lab-legend-heads > span {
+  font-weight: 600;
+  color: var(--lab-fg);
+}
+.arch-lab-legend-heads > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.arch-lab-head-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 56px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--hue, var(--lab-line));
+  border-radius: 9px;
+  background: #fff;
+  color: var(--hue, var(--lab-fg));
+  font-size: 13px;
+  font-weight: 700;
+}
+.arch-lab-head-chip i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--hue);
+}
+.arch-lab-head-chip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--hue, #9e2b3a) 12%, #fff);
+  box-shadow: inset 0 0 0 1px var(--hue, #9e2b3a);
+}
+.arch-lab-head-chip[aria-pressed='true']::after {
+  content: '✓';
+  font-size: 12px;
+}
+.arch-lab-legend ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 5px 16px;
+}
+.arch-lab-legend li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.55;
+}
+.arch-lab-key {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1px solid #a8946a;
+  border-radius: 3px;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--lab-fg);
+}
+.arch-lab-key.is-row {
+  border-width: 1px 1px 1px 4px;
+  background: #efe7d6;
+}
+.arch-lab-key.is-weight {
+  border: 0;
+  background: linear-gradient(to right, #a32b42 0 100%) left 3px / 6px 1px no-repeat, linear-gradient(to right, #a32b42 0 100%) center / 6px 4px no-repeat, linear-gradient(to right, #a32b42 0 100%) right / 6px 7px no-repeat;
+}
+.arch-lab-key.is-dashed {
+  border: 0;
+  background: repeating-linear-gradient(to right, #6b6455 0 5px, transparent 5px 9px) left 4px / 100% 2px no-repeat, linear-gradient(#6b6455, #6b6455) left 11px / 100% 2px no-repeat;
+}
+.arch-lab-key.is-pending {
+  border-color: #cdc5b4;
+  background: #fff;
+}
+.arch-lab-key.is-hatch {
+  border: 1px dashed #b9b09d;
+  background: repeating-linear-gradient(135deg, #e4dfd3 0 4px, #f8f6f0 4px 8px);
+}
+.arch-lab-key.is-ghost {
+  border: 1px dashed #a39a88;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), #a39a88 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+}
+.arch-lab-key.is-mark,
+.arch-lab-key.is-loop {
+  border: 0;
+  font-weight: 700;
+}
+/* Storage type = fill pattern. The same seven patterns are drawn as SVG patterns in SceneDiagram2D. */
+.arch-lab-pat {
+  background-color: #f7f1e2;
+}
+.arch-lab-pat-kv {
+  background: #d9c9a6;
+}
+.arch-lab-pat-window {
+  background: repeating-linear-gradient(45deg, #b3a077 0 2px, #f7f1e2 2px 6px);
+}
+.arch-lab-pat-index {
+  background: radial-gradient(circle, #8f7c52 1.2px, #f7f1e2 1.5px) 0 0 / 5px 5px;
+}
+.arch-lab-pat-compressor {
+  background: repeating-linear-gradient(0deg, #a8946a 0 1.6px, #f7f1e2 1.6px 5px);
+}
+.arch-lab-pat-state {
+  background: linear-gradient(#a8946a 1.4px, transparent 1.4px) 0 0 / 6px 6px, linear-gradient(90deg, #a8946a 1.4px, #f7f1e2 1.4px) 0 0 / 6px 6px;
+}
+.arch-lab-pat-topk {
+  background: repeating-linear-gradient(90deg, #a8946a 0 1.6px, #f7f1e2 1.6px 5px);
+}
+.arch-lab-pat-candidate {
+  background: repeating-linear-gradient(45deg, #a8946a 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, #a8946a 0 1px, #f7f1e2 1px 6px);
+}
+
+/* ── This step ──────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-step,
+.arch-lab-deep {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arch-lab-step {
+  padding: 14px;
+  border: 1px solid #ead4d6;
+  border-radius: 12px;
+  background: #fffafa;
+}
+.arch-lab-step h4,
+.arch-lab-deep h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.arch-lab-step h4 span,
+.arch-lab-deep h4 span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lab-dim);
+}
+.arch-lab-step h4 em {
+  margin-left: auto;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--lab-accent);
+}
+.arch-lab-empty {
+  padding: 7px 10px;
+  border: 1px dashed #c9bfa9;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  color: #5c4d38;
+}
+.arch-lab-caption {
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+.arch-lab-look {
+  font-size: 13px;
+  color: var(--lab-dim);
+}
+.arch-lab-look b {
+  color: var(--lab-fg);
+  font-weight: 600;
+}
+.arch-lab-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--lab-panel-2);
+}
+.arch-lab-formula-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.arch-lab-formula-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  font-family: 'Times New Roman', Times, 'Songti SC', serif;
+  font-size: 17px;
+  line-height: 1.65;
+}
+.arch-lab-clause {
+  padding: 0 3px;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+  color: #7a7468;
+  overflow-wrap: anywhere;
+}
+.arch-lab-clause[data-role='q'] { --lab-role: var(--attn-q, #9e2b3a); }
+.arch-lab-clause[data-role='k'] { --lab-role: var(--attn-k, #0f6b69); }
+.arch-lab-clause[data-role='v'] { --lab-role: var(--attn-v, #6d3fc0); }
+.arch-lab-clause[data-role='weight'] { --lab-role: var(--attn-w, #8a5a0b); }
+.arch-lab-clause[data-role='output'] { --lab-role: var(--attn-o, #166534); }
+.arch-lab-clause[data-role='mask'] { --lab-role: #5f5b52; }
+.arch-lab-clause[data-lit='true'] {
+  color: var(--lab-role);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--lab-role) 13%, #fff);
+  border-bottom-color: var(--lab-role);
+}
+.arch-lab-formula-caption {
+  font-size: 13px;
+}
+.arch-lab-formula-caption b {
+  font-weight: 600;
+  color: var(--lab-dim);
+}
+.arch-lab-formula-caption span {
+  color: var(--lab-dim);
+}
+.arch-lab-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.arch-lab-scores-title {
+  font-size: 13px;
+}
+.arch-lab-scores-title span {
+  color: var(--lab-dim);
+}
+.architecture-lab.arch-lab-root .arch-lab-score-table th,
+.architecture-lab.arch-lab-root .arch-lab-score-table td {
+  text-align: center;
+  white-space: nowrap;
+}
+.architecture-lab.arch-lab-root .arch-lab-score-table th[scope='row'] {
+  text-align: left;
+}
+/* `score` / `weight` open their definitions: independent controls in a table cell. */
+.arch-lab-score-table button.arch-term {
+  display: inline-flex;
+  align-items: center;
+  min-width: 48px;
+  min-height: 40px;
+  padding: 0;
+}
+.arch-lab-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.arch-lab-kv dt {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--lab-dim);
+}
+.arch-lab-kv dd {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.arch-lab-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.arch-lab-stats > div {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #f0e2e3;
+}
+.arch-lab-stats span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-stats strong {
+  font-size: 14px;
+  font-weight: 650;
+  color: #5c4a2c;
+  overflow-wrap: anywhere;
+}
+.arch-lab-step-foot {
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+
+/* ── Go deeper ──────────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-deep {
+  padding-bottom: 16px;
+}
+.arch-lab-deep details,
+.arch-lab-disclosure {
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid #e7dfd1;
+  border-radius: 10px;
+  background: #fdfbf7;
+}
+.arch-lab-deep details details {
+  margin: 8px 0;
+  background: #fff;
+}
+.arch-lab-deep summary,
+.arch-lab-disclosure summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-height: 42px;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #4f4739;
+}
+.arch-lab-deep summary::before,
+.arch-lab-disclosure summary::before {
+  content: '▸';
+  margin-right: 6px;
+  color: var(--lab-accent);
+}
+.arch-lab-deep details[open] > summary::before,
+.arch-lab-disclosure[open] > summary::before {
+  content: '▾';
+}
+.arch-lab-deep summary::-webkit-details-marker,
+.arch-lab-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.arch-lab-deep summary > span {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--lab-accent);
+}
+.arch-lab-deep details > :not(summary) {
+  margin-bottom: 10px;
+}
+.arch-lab-deep details p,
+.arch-lab-disclosure p {
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.arch-lab-deep a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+}
+.arch-lab-operations ul {
+  display: flex;
+  flex-direction: column;
+}
+.arch-lab-operations li {
+  padding: 5px 0;
+  border-top: 1px dashed #ebe3d5;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.arch-lab-operations code,
+.arch-lab-operations span {
+  display: block;
+}
+.arch-lab-equations pre {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--lab-panel-2);
+  color: #664e32;
+  overflow: auto;
+}
+.arch-lab-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.arch-lab-matrix-wrap {
+  min-width: 0;
+  margin: 8px 0;
+}
+.arch-lab-matrix-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--lab-dim);
+}
+.arch-lab-matrix-label small {
+  font-size: 12px;
+  color: #8b8172;
+}
+.arch-lab-matrix {
+  display: grid;
+  gap: 3px;
+  padding: 4px;
+  border-left: 1px solid #c0aa8a;
+  border-right: 1px solid #c0aa8a;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+.arch-lab-matrix > span {
+  padding: 4px 3px;
+  border-radius: 2px;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.arch-lab-memory {
+  padding: 10px 12px;
+  border: 1px solid #e6dfd2;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12.5px;
+}
+.arch-lab-memory-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: var(--lab-dim);
+}
+.arch-lab-memory-heading strong {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--lab-accent);
+  white-space: nowrap;
+}
+.arch-lab-memory-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  margin: 8px 0;
+  border: 1px solid #c9bfa9;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+}
+.arch-lab-memory-bar span + span {
+  border-left: 1px solid #fff;
+}
+.arch-lab-memory dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+}
+.arch-lab-memory dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #5f5646;
+}
+.arch-lab-memory dt i {
+  flex: none;
+  width: 16px;
+  height: 12px;
+  border: 1px solid #a8946a;
+  border-radius: 2px;
+}
+.arch-lab-memory dd {
+  text-align: right;
+  color: var(--lab-dim);
+  font-variant-numeric: tabular-nums;
+}
+.arch-lab-weights {
+  font-size: 12.5px;
+}
+.architecture-lab.arch-lab-root .arch-lab-weights th,
+.architecture-lab.arch-lab-root .arch-lab-weights td {
+  text-align: center;
+  padding: 3px 4px;
+}
+.arch-lab-head-pick {
+  min-width: 64px;
+  min-height: 40px;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.arch-lab-head-outputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.arch-lab-head-outputs button {
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid;
+  border-radius: 8px;
+  background: #fffdf8;
+  text-align: left;
+}
+.arch-lab-head-outputs button[data-head='0'] { color: #a32b42; }
+.arch-lab-head-outputs button[data-head='1'] { color: #7651bb; }
+.arch-lab-head-outputs button[data-head='2'] { color: #168a88; }
+.arch-lab-head-outputs button[data-head='3'] { color: #b27519; }
+.arch-lab-head-outputs strong {
+  display: block;
+  font-size: 12.5px;
+}
+.arch-lab-head-outputs span {
+  font-size: 12.5px;
+  color: #5f5646;
+  overflow-wrap: anywhere;
+}
+
+/* ── State growth ───────────────────────────────────────────────────────────────────────────────────────── */
+.arch-lab-growth {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.arch-lab-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+.arch-lab-growth h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.arch-lab-growth h3 span,
+.arch-lab-growth h4 span {
+  margin-left: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--lab-dim);
+}
+.arch-lab-growth h4 {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.arch-lab-tag {
+  padding: 3px 8px;
+  border: 1px solid #ead4d6;
+  border-radius: 6px;
+  background: #faf1f1;
+  font-size: 12px;
+  color: var(--lab-accent);
+}
+.arch-lab-growth-intro {
+  font-size: 14px;
+  line-height: 1.75;
+}
+.arch-lab-growth-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+.arch-lab-growth-controls > label:first-child {
+  flex: 1 1 260px;
+}
+.arch-lab-growth-controls strong {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--lab-accent);
+}
+.arch-lab-growth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: center;
+}
+.arch-lab-growth-grid .arch-lab-memory + .arch-lab-memory {
+  margin-top: 10px;
+}
+.arch-lab-growth-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+}
+.arch-lab-growth-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 12px;
+  color: #7a7062;
+}
+.arch-lab-growth-chart {
+  display: block;
+  width: 100%;
+  height: 160px;
+}
+.arch-lab-growth-xaxis {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #7a7062;
+}
+.arch-lab-chart-legend {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.arch-lab-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--lab-line);
+}
+.arch-lab-lookup > div {
+  flex: 1 1 260px;
+}
+.arch-lab-lookup > strong {
+  font-size: 22px;
+  font-weight: 600;
+  color: #6d28d9;
+}
+
+/* ── 3D scene (opt-in, view=3d) ─────────────────────────────────────────────────────────────────────────── */
+.arch-lab-panel > .arch-three-scene {
+  width: auto;
+  margin-left: calc(-1 * var(--lab-pad));
+  margin-right: calc(-1 * var(--lab-pad));
+}
+.arch-three-scene {
+  position: relative;
+  width: 100%;
+  height: 620px;
+  overflow: hidden;
+  background: #f6f3ea;
+  border-top: 1px solid #ece6db;
+  border-bottom: 1px solid #ece6db;
+}
+/* A vertical drag over the canvas scrolls the page; a horizontal one orbits. (TraceScene sets the same inline.) */
+.arch-three-scene canvas {
+  display: block;
+  touch-action: pan-y;
+}
+.arch-three-scene .arch-scene-caption {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: 18px;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7a6a52;
+}
+.arch-scene-caption span {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: #8b7f6c;
+}
+.arch-lab-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+  color: #7a6a52;
+}
+.arch-scene-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* The 3D labels stay small: the scene is a projected overview, and larger labels would overlap. The readable
+   picture is the 2D diagram. */
+.arch-scene-labels button {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  padding: 3px;
+  border: 1px solid #e8dfcd;
+  border-radius: 5px;
+  background: rgba(255, 253, 246, 0.93);
+  box-shadow: 0 1px 3px rgba(76, 64, 43, 0.05);
+  font: 600 10px/1.3 system-ui, sans-serif;
+  white-space: pre-line;
+  text-align: center;
+}
+.arch-scene-labels button.is-pending { opacity: 0.48; }
+.arch-scene-labels button.is-background { opacity: 0.7; }
+.arch-scene-labels button.is-selected { outline: 2px solid #c78737; }
+
+/* ── Breakpoints ────────────────────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 1000px) {
+  .arch-lab-panels.is-comparing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .architecture-lab.arch-lab-root {
+    --lab-pad: 10px;
+    font-size: 13.5px;
+  }
+  .arch-lab-hero {
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .arch-lab-hero h2 {
+    font-size: 20px;
+  }
+  .arch-lab-deep-link {
+    min-width: 96px;
+    padding-left: 12px;
+    font-size: 13px;
+  }
+  .arch-lab-toolbar,
+  .arch-lab-playback {
+    padding: 12px;
+  }
+  .arch-lab-selectors > label {
+    flex: 1 1 100%;
+  }
+  .arch-lab-view {
+    flex: 1 1 100%;
+  }
+  .arch-lab-view button {
+    flex: 1;
+  }
+  .arch-lab-readout {
+    flex: 1 1 100%;
+    order: -1;
+  }
+  .arch-lab-controls .arch-lab-button {
+    flex: 1 1 0;
+    min-width: 62px;
+    padding: 6px 8px;
+  }
+  .arch-lab-controls .arch-lab-auto {
+    flex: 2 1 150px;
+  }
+  .arch-lab-hints kbd,
+  .arch-lab-hints > span {
+    display: none;
+  }
+  .arch-lab-panel {
+    padding-top: 12px;
+  }
+  /* The nav and the diagram use the full panel width on a phone: eight token columns need every pixel. */
+  .arch-lab-panel > .arch-lab-nav,
+  .arch-lab-panel > .arch-lab-diagram {
+    margin-left: calc(2px - var(--lab-pad));
+    margin-right: calc(2px - var(--lab-pad));
+  }
+  .arch-lab-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .arch-lab-tokens {
+    gap: 3px;
+  }
+  .arch-lab-tokens button {
+    border-radius: 6px;
+  }
+  .arch-lab-step {
+    padding: 10px;
+  }
+  .arch-lab-step h4 em {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .arch-lab-stats,
+  .arch-lab-grid-2,
+  .arch-lab-growth-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arch-lab-head-outputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arch-lab-formula-line {
+    font-size: 16px;
+  }
+  .arch-three-scene {
+    height: 520px;
+  }
+  .arch-lab-help dt {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-lab-button,
+  .arch-lab-stages button,
+  .arch-lab-tokens button,
+  .arch-lab-head-chip,
+  .arch-lab-view button {
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+  }
+  .arch-lab-clause {
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+}

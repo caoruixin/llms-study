@@ -1,106 +1,195 @@
-import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ARCHITECTURE_MODELS, CATALOG_VERSION, CATALOG_VERIFIED_ON, CLASSIC_BASELINE, getArchitectureModel, modelSearchText, parameterLabel } from '../data/architectureModels'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ARCHITECTURE_MODELS, CATALOG_VERIFIED_ON, CATALOG_VERSION, UNPROFILED_RELEASES, getArchitectureModel } from '../data/architectureModels'
 import { ARCHITECTURE_AXES, type ArchitectureModel } from '../data/architectureTypes'
-import { TERMS } from '../data/architectureTerms'
-import { Glossary, Term } from './architecture/Term'
+import { vendorOfFamily } from '../data/architectureVendors'
+import { STORY_BEATS } from '../data/evolutionStoryline'
+import { MAX_COMPARE, evolutionParams, readEvolutionState, type EvolutionState, type EvolutionView } from '../lib/architectureUrl'
+import { EVOLUTION_KNOWN } from '../lib/evolution/catalogKnown'
+import { beatRoles, getBeat, resolveBeat } from '../lib/evolution/storyline'
+import { COMPACT_BELOW, OTHER_LANE } from '../lib/evolution/timelineLayout'
+import { Glossary } from './architecture/Term'
 import './architecture/architecture.css'
+import CatalogList, { vendorGroupId } from './evolution/CatalogList'
+import CompareSheet from './evolution/CompareSheet'
+import CompareTray from './evolution/CompareTray'
+import EvolutionMap from './evolution/EvolutionMap'
+import ModelDossier from './evolution/ModelDossier'
+import StorylineRail from './evolution/StorylineRail'
+import { diffOneLiner, useElementWidth } from './evolution/shared'
+import './evolution/evolution.css'
 
-const kinds = { model: 'Whole-model result · 整模型', ablation: 'Module ablation · 模块消融', runtime: 'Runtime result · 运行时', architecture: 'Architecture measurement · 架构测量' }
-function Evidence({ model }: { model: ArchitectureModel }) {
-  return <section aria-label={`${model.name} official evidence`}>
-    <h4>Official evidence <span>官方结果与条件</span></h4>
-    <p className="arch-muted">不同测试口径分别阅读。整模型结果包含数据、训练与架构共同影响；没有消融证据时，不归因于单个模块。</p>
-    {!model.evidence.length && <div className="arch-note">未录入可完整追溯的量化结果。官方评测入口见本卡片 Sources。</div>}
-    <div className="arch-evidence-grid">{model.evidence.slice(0, 3).map(e => {
-      const s = model.sources.find(s => s.id === e.sourceId)!
-      return <article key={e.id} className="arch-evidence">
-        <small>{kinds[e.kind]}</small><div className="arch-result">{e.value} <span>{e.unit}</span></div>
-        <strong>{e.metric}</strong><p>Baseline · {e.baseline}{e.baselineValue !== undefined ? ` (${e.baselineValue} ${e.unit})` : ''}</p>
-        <p>{e.conditions}</p><a href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a><small>{e.locator} · {s.locator} · 核验 {s.verifiedOn}</small>
-      </article>
-    })}</div>
-  </section>
-}
-function ModelDetails({ model }: { model: ArchitectureModel }) {
-  const previous = getArchitectureModel(model.predecessorId ?? null)
-  const [baseline, setBaseline] = useState(previous ? 'previous' : 'classic')
-  const baseChanges = baseline === 'previous' && previous ? previous.changes : CLASSIC_BASELINE
-  const p = model.parameters
-  return <div className="arch-model-details">
-    <div className="arch-flow" aria-label="Overall architecture">{model.topology.map((node, i) => <div key={i} className="arch-flow-node"><span className="arch-eyebrow">{String(i + 1).padStart(2, '0')}</span><strong>{node.label}</strong><p>{node.detail}</p></div>)}</div>
-    {model.releaseNote && <p className="arch-note">Release date · {model.releaseNote}</p>}
-    <section><h4>Parameter accounting <span>不同参数口径独立记录</span></h4>
-      <dl className="arch-parameters">{[
-        ['Backbone', p.backboneB], ['Activated', p.activeB], ['Prefill activated', p.prefillActiveB], ['Decode activated', p.decodeActiveB], ['Lookup memory', p.lookupB], ['Prediction head', p.predictionHeadB],
-      ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{typeof value === 'number' ? `${value}B` : '未披露'}</dd></div>)}</dl>
-      {p.note && <p className="arch-muted">{p.note}</p>}
-      {model.variants && <p className="arch-note">Variants · {model.variants.join('；')}</p>}
-    </section>
-    <section>
-      <div className="arch-section-heading"><h4>Architecture changes <span>逐项观察</span></h4><label>Baseline <select aria-label="Architecture baseline" value={baseline} onChange={e => setBaseline(e.target.value)}>
-        {previous && <option value="previous">{previous.name}</option>}<option value="classic">Classic Transformer</option>
-      </select></label></div>
-      <div className="arch-axis-grid">{ARCHITECTURE_AXES.map(axis => {
-        const c = model.changes.find(c => c.axis === axis.id)!, b = baseChanges.find(c => c.axis === axis.id)!
-        return <article className={`arch-axis ${c.disclosed ? '' : 'arch-undisclosed'}`} key={axis.id}>
-          <span className="arch-eyebrow">{axis.english} · {axis.chinese}</span><small className="arch-baseline">Baseline · {b.label}</small>
-          <h5>{c.label}</h5><p>{c.explanation}</p><p className="arch-impact">Inference impact · {c.implication}</p>
-          <div className="arch-inline">{c.terms.map(t => <span className="arch-tag" key={t}><Term id={t} full /></span>)}</div>
-          <div className="arch-source-links">{c.sourceIds.map(id => { const s = model.sources.find(s => s.id === id); return s && <a key={id} href={s.url} title={s.locator} target="_blank" rel="noreferrer">{s.title} ↗</a> })}</div>
-        </article>
-      })}</div>
-    </section>
-    <Evidence model={model} />
-    <p className="arch-muted">Weights revision · <code>{model.weightsRevision?.slice(0, 12) ?? '未披露'}</code> · 官方模型卡与配置链接固定到核验版本。</p>
-    <details className="arch-sources"><summary>Sources · 来源位置与最后核验</summary>{model.sources.map(s => <p key={s.id}><a href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a> · {s.locator} · {s.verifiedOn}</p>)}</details>
-    <p className="arch-muted">License · {model.license}　Release · {model.released}　Verified · {model.verifiedOn}　<a href={model.weightsUrl} target="_blank" rel="noreferrer">Official weights ↗</a></p>
-  </div>
-}
-function Comparison({ models }: { models: ArchitectureModel[] }) {
-  return <section className="arch-box arch-comparison" aria-label="Model comparison"><h3>Architecture comparison <span>{models.length} models · 同一观察维度</span></h3>
-    <div className="arch-table-scroll"><table><thead><tr><th>Dimension</th>{models.map(m => <th key={m.id}>{m.name}</th>)}</tr></thead>
-      <tbody><tr><th>Parameters</th>{models.map(m => <td key={m.id}>{parameterLabel(m)}<p className="arch-muted">Lookup {m.parameters.lookupB ?? '未披露'}{m.parameters.lookupB !== undefined ? 'B' : ''} · Head {m.parameters.predictionHeadB ?? '未披露'}{m.parameters.predictionHeadB !== undefined ? 'B' : ''}</p></td>)}</tr>
-        {ARCHITECTURE_AXES.map(a => <tr key={a.id}><th>{a.english}<small>{a.chinese}</small></th>{models.map(m => { const c = m.changes.find(c => c.axis === a.id)!; return <td key={m.id}><strong>{c.label}</strong><p>{c.explanation}</p></td> })}</tr>)}
-        <tr><th>Evidence</th>{models.map(m => <td key={m.id}>{m.evidence.length ? m.evidence.slice(0, 3).map(e => <p key={e.id}><a href={m.sources.find(s => s.id === e.sourceId)!.url} target="_blank" rel="noreferrer">{e.metric} · {e.value} {e.unit} ↗</a><small>{e.conditions}</small></p>) : '未披露可比较的量化结果'}</td>)}</tr>
-        <tr><th>License / Verified</th>{models.map(m => <td key={m.id}>{m.license}<small>{m.verifiedOn}</small><a href={m.weightsUrl} target="_blank" rel="noreferrer">Official weights ↗</a></td>)}</tr>
-      </tbody></table></div>
-  </section>
-}
+const AXIS_LINE = ARCHITECTURE_AXES.map(a => a.english).join(' · ')
+const DOSSIER_ID = 'evo-dossier-anchor'
+const VIEWS: { id: EvolutionView; label: string; sub: string }[] = [
+  { id: 'map', label: 'Map', sub: '演进图' },
+  { id: 'list', label: 'List', sub: '目录' },
+]
+
+/**
+ * The 「模型演进」 tab. A thin orchestrator: every piece of state lives in the URL (read through
+ * `readEvolutionState`), and the views below are composed from it.
+ */
 export default function ModelEvolution() {
   const [params, setParams] = useSearchParams()
-  const [query, setQuery] = useState(''), [vendor, setVendor] = useState('all'), [feature, setFeature] = useState('all')
-  const openId = params.get('model')
-  const compareIds = [...new Set((params.get('models') ?? '').split(','))].filter(id => getArchitectureModel(id)).slice(0, 3)
-  const update = (key: string, value: string) => setParams(p => { if (value) p.set(key, value); else p.delete(key); return p }, { replace: true })
-  const models = useMemo(() => ARCHITECTURE_MODELS.filter(m => (!query || modelSearchText(m).includes(query.toLowerCase())) && (vendor === 'all' || m.vendor === vendor) && (feature === 'all' || m.changes.some(c => c.terms.includes(feature as never)))), [query, vendor, feature])
-  const toggleCompare = (id: string) => update('models', (compareIds.includes(id) ? compareIds.filter(x => x !== id) : [...compareIds, id].slice(0, 3)).join(','))
-  return <div className="architecture-catalog">
-    <header className="arch-hero"><div><div className="arch-eyebrow">ARCHITECTURE ATLAS / {CATALOG_VERIFIED_ON}</div><h2>理解每一次架构变化。</h2><p>从 Embedding 到 Decode，沿八个维度观察开放权重模型。结构、推理影响与官方证据，一起阅读。</p></div><div className="arch-hero-count"><strong>{ARCHITECTURE_MODELS.length}</strong><span>Architecture profiles</span><small>Snapshot {CATALOG_VERSION}</small></div></header>
-    <div className="arch-filters arch-box"><label className="arch-search">Search models<input type="search" placeholder="名称、架构、英文术语…" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <label>Provider<select aria-label="Provider" value={vendor} onChange={e => setVendor(e.target.value)}><option value="all">All providers</option>{[...new Set(ARCHITECTURE_MODELS.map(m => m.vendor))].sort().map(v => <option key={v}>{v}</option>)}</select></label>
-      <label>Architecture feature<select aria-label="Architecture feature" value={feature} onChange={e => setFeature(e.target.value)}><option value="all">All features</option>{Object.values(TERMS).map(t => <option key={t.id} value={t.id}>{t.short} · {t.chinese}</option>)}</select></label><span className="arch-muted">{models.length} models · Newest first</span>
-    </div>
-    <div className="arch-compare-bar"><strong>Compare {compareIds.length}/3</strong><span>{compareIds.length ? compareIds.map(id => <button key={id} onClick={() => toggleCompare(id)} title="移出对比">{getArchitectureModel(id)!.name} ×</button>) : '勾选 2–3 个模型，逐项并排比较'}</span>{compareIds.length > 0 && <button className="arch-link-button" onClick={() => update('models', '')}>Clear</button>}</div>
-    {compareIds.length >= 2 && <Comparison models={compareIds.map(id => getArchitectureModel(id)!)} />}
-    {!models.length && <div className="arch-box">没有匹配的模型。<button onClick={() => { setQuery(''); setVendor('all'); setFeature('all') }}>清除筛选</button></div>}
-    {models.map(m => {
-      const open = openId === m.id
-      const highlights = ['attention', 'residual', m.changes.find(c => c.axis === 'input')?.terms.some(t => ['ngram', 'engram'].includes(t)) ? 'input' : 'ffn'].map(a => m.changes.find(c => c.axis === a && c.disclosed)).filter(Boolean)
-      const mainEvidence = m.evidence[0]
-      return <article className={`arch-model ${open ? 'is-open' : ''}`} key={m.id}>
-        <div className="arch-model-heading"><button className="arch-model-toggle" aria-expanded={open} aria-controls={`detail-${m.id}`} onClick={() => update('model', open ? '' : m.id)}>
-          <span className="arch-model-date">{m.released}<small>{m.vendor}</small></span><span className="arch-model-title"><strong>{m.name}</strong><span>{parameterLabel(m)} <i>Context {m.context}</i></span></span><span className="arch-expand">{open ? '−' : '+'}</span>
-        </button><label className="arch-checkbox"><input type="checkbox" aria-label={`Compare ${m.name}`} checked={compareIds.includes(m.id)} disabled={!compareIds.includes(m.id) && compareIds.length >= 3} onChange={() => toggleCompare(m.id)} /> Compare</label></div>
-        <div className="arch-model-brief"><p>{m.summary}</p><div className="arch-inline">{highlights.map(c => c && <span className="arch-tag" key={c.axis}>{c.label}</span>)}</div>
-          <div className="arch-model-meta"><div className="arch-inline">{m.mechanisms.map(id => <Link key={id} className="arch-mechanism-link" onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })} to={`/architecture?tab=attention&mechanism=${id}&model=${m.id}`} title={`${TERMS[id].english} · ${TERMS[id].chinese}`}>{TERMS[id].short} <span>3D ↗</span></Link>)}</div>
-          {mainEvidence && <a className="arch-key-result" href={m.sources.find(s => s.id === mainEvidence.sourceId)!.url} target="_blank" rel="noreferrer">{mainEvidence.metric} <strong>{mainEvidence.value} {mainEvidence.unit}</strong> · {kinds[mainEvidence.kind]} ↗</a>}</div>
-          <div className="arch-card-footer"><span>License · {m.license}</span><span>Verified · {m.verifiedOn}</span><a href={m.weightsUrl} target="_blank" rel="noreferrer">Official weights ↗</a></div>
+  const navigate = useNavigate()
+  const state = useMemo(() => readEvolutionState(params, EVOLUTION_KNOWN), [params])
+  const [rootRef, width] = useElementWidth<HTMLDivElement>()
+  const compact = width < COMPACT_BELOW
+  // True while the comparison sheet was opened from this page (a history entry was pushed for it), so closing it
+  // can simply go back; a sheet opened by a pasted link is closed by rewriting the URL instead.
+  const pushedSheet = useRef(false)
+
+  const update = useCallback(
+    (patch: Partial<EvolutionState>, options: { push?: boolean } = {}) => {
+      setParams(previous => evolutionParams({ ...readEvolutionState(previous, EVOLUTION_KNOWN), ...patch }), { replace: !options.push })
+    },
+    [setParams],
+  )
+
+  const selected = getArchitectureModel(state.model)
+  const beat = getBeat(state.beat)
+  const roles = useMemo(() => (beat ? beatRoles(beat) : null), [beat])
+  const compared = state.compare.flatMap(id => getArchitectureModel(id) ?? [])
+
+  const toggleCompare = (id: string) => {
+    const next = state.compare.includes(id) ? state.compare.filter(x => x !== id) : [...state.compare, id].slice(0, MAX_COMPARE)
+    update({ compare: next, compareOpen: state.compareOpen && next.length >= 2 })
+  }
+  const openCompare = () => {
+    pushedSheet.current = true
+    update({ compareOpen: true }, { push: true })
+  }
+  const closeCompare = () => {
+    if (pushedSheet.current) {
+      pushedSheet.current = false
+      navigate(-1)
+    } else {
+      update({ compareOpen: false })
+    }
+  }
+  useEffect(() => {
+    if (!state.compareOpen) pushedSheet.current = false
+  }, [state.compareOpen])
+
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  const selectFromBeat = (id: string) => update({ model: id })
+  const jumpToLane = (laneId: string) => {
+    const vendorId = laneId === OTHER_LANE ? ARCHITECTURE_MODELS.find(m => !ARCHITECTURE_MODELS.some(o => o.id !== m.id && o.vendorId === m.vendorId))?.vendorId : laneId
+    if (vendorId) scrollTo(vendorGroupId(vendorId))
+  }
+
+  const dossier = (model: ArchitectureModel) => (
+    <ModelDossier key={model.id} model={model} compareIds={state.compare} onToggleCompare={toggleCompare} onSelectModel={id => update({ model: id })} onBeat={id => update({ beat: id })} />
+  )
+
+  // One polite line for assistive tech: what is selected, which beat is active.
+  const announcement = [
+    selected ? `Selected ${selected.name}, ${diffOneLiner(selected).spoken}.` : '',
+    beat ? `Storyline step ${STORY_BEATS.indexOf(beat) + 1} of ${STORY_BEATS.length}: ${beat.english}, ${resolveBeat(beat).exemplars.length} models highlighted.` : '',
+  ].filter(Boolean).join(' ')
+
+  const list = (variant: 'full' | 'companion') => (
+    <CatalogList
+      models={ARCHITECTURE_MODELS}
+      variant={variant}
+      vendor={state.vendor}
+      feature={state.feature}
+      onFilter={patch => update(patch)}
+      defaultGrouping={compact ? 'vendor' : 'date'}
+      selectedId={state.model}
+      onSelect={id => update({ model: id })}
+      compareIds={state.compare}
+      onToggleCompare={toggleCompare}
+      beatRoles={roles}
+      renderDossier={dossier}
+    />
+  )
+
+  return (
+    <div className="architecture-catalog arch-evo" ref={rootRef} data-testid="evo-root" data-view={state.view} data-compact={compact} data-has-tray={state.compare.length > 0}>
+      <header className="arch-evo-hero">
+        <div>
+          <div className="arch-evo-eyebrow">ARCHITECTURE ATLAS / {CATALOG_VERIFIED_ON}</div>
+          <h2>理解每一次架构变化。</h2>
+          <p>
+            {ARCHITECTURE_MODELS.length} 个开放权重模型，按厂商排在一条时间线上。每个模型都沿同样的 {ARCHITECTURE_AXES.length} 个维度来读：
+            <span className="arch-evo-hero-axes">{AXIS_LINE}</span>
+          </p>
         </div>
-        {open && <div id={`detail-${m.id}`}><ModelDetails model={m} /></div>}
-      </article>
-    })}
-    <Glossary />
-    <p className="arch-muted">目录独立于旧 ModelSpec / KVSpec。复杂模型暂不自动加入显存计算器；“未披露”不代表不存在。仅提供月份的发布记录按月排序，同月不推断先后。</p>
-  </div>
+        <div className="arch-evo-hero-count">
+          <strong>{ARCHITECTURE_MODELS.length}</strong>
+          <span>Architecture profiles</span>
+          <small>Snapshot {CATALOG_VERSION}</small>
+        </div>
+      </header>
+
+      <StorylineRail activeId={state.beat} onChange={id => update({ beat: id })} selectedModelId={state.model} onSelectModel={selectFromBeat} />
+
+      <div className="arch-evo-views" role="group" aria-label="View" data-testid="evo-view-switch">
+        {VIEWS.map(view => (
+          <button key={view.id} type="button" data-testid={`evo-view-${view.id}`} aria-pressed={state.view === view.id} onClick={() => update({ view: view.id })}>
+            {view.label} <span>{view.sub}</span>
+          </button>
+        ))}
+        <span className="arch-evo-helper">{state.view === 'map' ? '先看全貌，再点一个模型。' : '可搜索、筛选、勾选对比的完整目录。'}</span>
+      </div>
+
+      {state.view === 'map' && (
+        <>
+          <EvolutionMap
+            models={ARCHITECTURE_MODELS}
+            selectedId={state.model}
+            onSelect={id => update({ model: id })}
+            beatRoles={roles}
+            compareIds={state.compare}
+            onToggleCompare={toggleCompare}
+            onViewDossier={() => scrollTo(DOSSIER_ID)}
+            onJumpToLane={jumpToLane}
+            compact={compact}
+          />
+          {compact ? (
+            list('companion')
+          ) : (
+            <section id={DOSSIER_ID} className="arch-evo-dossier-slot arch-box" aria-label="Model dossier" data-testid="evo-dossier-slot">
+              {selected ? (
+                dossier(selected)
+              ) : (
+                <p className="arch-evo-helper">
+                  Model dossier · 在图上点一个模型，这里会依次给出：它改了什么、为什么重要、一个 token 怎么走、八个维度相对上一代的差异、参数口径，最后是证据与来源。
+                </p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+      {state.view === 'list' && list('full')}
+
+      {UNPROFILED_RELEASES.length > 0 && (
+        <p className="arch-evo-helper" data-testid="unprofiled-releases">
+          Released · architecture not disclosed <span>已发布，但官方资料不足以支撑三个维度，暂不建档：</span>
+          {UNPROFILED_RELEASES.map((r, i) => (
+            <span key={r.weightsUrl}>
+              {i > 0 && '；'}
+              <a href={r.weightsUrl} target="_blank" rel="noreferrer" title={r.reason}>
+                {r.name} ↗
+              </a>{' '}
+              · {vendorOfFamily(r.family).name} · {r.released}
+            </span>
+          ))}
+        </p>
+      )}
+
+      <Glossary />
+      <p className="arch-evo-helper">
+        目录独立于旧 ModelSpec / KVSpec，复杂模型暂不自动加入显存计算器。“未披露”不代表不存在。只给出月份的发布记录画在月中，同月的条目不分先后。
+      </p>
+
+      <CompareTray compareIds={state.compare} onRemove={toggleCompare} onClear={() => update({ compare: [], compareOpen: false })} onOpen={openCompare} />
+      <CompareSheet models={compared} open={state.compareOpen} onClose={closeCompare} />
+      <div className="arch-evo-live" aria-live="polite" data-testid="evo-live">
+        {announcement}
+      </div>
+    </div>
+  )
 }

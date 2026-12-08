@@ -2,11 +2,15 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { SceneFrame, TraceNode } from '../../lib/attention/sceneGraph'
-export interface SceneProps { graph: SceneFrame; progress: number; selection: string; focus: number | null; onSelect: (id: string) => void; cameraReset: number; onUnavailable: () => void; mechanism: string }
+export interface SceneProps {
+  graph: SceneFrame; progress: number; selection: string; focus: number | null; onSelect: (id: string) => void; cameraReset: number; onUnavailable: () => void; mechanism: string
+  /** False under reduced motion: a static scene — no travelling particles, no camera damping. Default true. */
+  animate?: boolean
+}
 export const HEAD_COLORS = ['#a32b42', '#7651bb', '#168a88', '#b27519']
 export default function TraceScene(props: SceneProps) {
   const host = useRef<HTMLDivElement>(null), latest = useRef(props); latest.current = props
-  const api = useRef<{ refresh: () => void; reset: () => void; invalidate: () => void }>()
+  const api = useRef<{ refresh: () => void; reset: () => void; invalidate: () => void; setAnimate: (on: boolean) => void }>()
   useEffect(() => {
     const element = host.current!
     let renderer: THREE.WebGLRenderer
@@ -18,7 +22,9 @@ export default function TraceScene(props: SceneProps) {
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group); scene.add(new THREE.HemisphereLight('#ffffff', '#c3b7a2', 2.5))
     const light = new THREE.DirectionalLight('#ffffff', 3); light.position.set(3, 15, 8); scene.add(light)
     const camera = new THREE.PerspectiveCamera(40, 1, .1, 200), controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = true; controls.enablePan = true; controls.maxPolarAngle = Math.PI * .44
+    controls.enableDamping = latest.current.animate !== false; controls.enablePan = true; controls.maxPolarAngle = Math.PI * .44
+    // OrbitControls sets touch-action:none, which traps page scrolling on phones. A vertical drag scrolls the page; a horizontal one orbits.
+    renderer.domElement.style.touchAction = 'pan-y'
     let request = 0, disposed = false, bounds = new THREE.Box3(), savedShape = ''
     let clickable: THREE.Object3D[] = []
     const labelNodes: { element: HTMLButtonElement; node: TraceNode }[] = [], moving: { mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; segment: [number, number] }[] = []
@@ -27,7 +33,7 @@ export default function TraceScene(props: SceneProps) {
     function render() {
       request = 0; if (disposed || document.hidden) return
       const changed = controls.update(), progress = latest.current.progress
-      moving.forEach(p => { const [a, b] = p.segment, f = (progress - a) / (b - a); p.mesh.visible = f >= 0 && f <= 1; if (p.mesh.visible) p.mesh.position.copy(p.curve.getPoint(f)) })
+      moving.forEach(p => { const [a, b] = p.segment, f = (progress - a) / (b - a); p.mesh.visible = latest.current.animate !== false && f >= 0 && f <= 1; if (p.mesh.visible) p.mesh.position.copy(p.curve.getPoint(f)) })
       renderer.render(scene, camera)
       labelNodes.forEach(({ element: label, node }) => {
         projected.set(node.position[0], .7, node.position[2]).project(camera)
@@ -52,7 +58,7 @@ export default function TraceScene(props: SceneProps) {
       clear(); bounds = new THREE.Box3()
       const { graph, focus, selection } = latest.current, locations = new Map(graph.nodes.map(n => [n.id, new THREE.Vector3(...n.position)]))
       for (const n of graph.nodes) {
-        const color = n.head !== undefined ? HEAD_COLORS[n.head] : n.group !== undefined ? HEAD_COLORS[n.group] : n.kind === 'output' ? '#168a88' : n.kind === 'memory' ? '#9a8260' : '#807664'
+        const color = n.head !== undefined ? HEAD_COLORS[n.head] : n.kind === 'output' ? '#166534' : n.kind === 'memory' ? '#9a8260' : '#807664'
         const focused = focus === null || n.head === undefined || n.head === focus, selected = selection === n.id
         const width = n.kind === 'memory' && n.tokens ? 1.35 : n.kind === 'state' ? 2.8 : 3.1, depth = n.kind === 'state' ? 2 : .78
         const material = new THREE.MeshStandardMaterial({ color, roughness: .65, transparent: true, opacity: n.available ? focused ? .86 : .52 : .13, emissive: selected || n.active ? color : '#000000', emissiveIntensity: selected ? .35 : n.active ? .15 : 0 })
@@ -70,11 +76,15 @@ export default function TraceScene(props: SceneProps) {
         label.style.color = color; label.style.maxWidth = n.kind === 'memory' && n.tokens ? '70px' : '110px'; label.onclick = () => latest.current.onSelect(n.id); labels.appendChild(label); labelNodes.push({ element: label, node: n })
         bounds.expandByPoint(new THREE.Vector3(n.position[0] - width / 2, 0, n.position[2] - depth / 2)); bounds.expandByPoint(new THREE.Vector3(n.position[0] + width / 2, 0, n.position[2] + depth / 2))
       }
+      // Lines have no usable width in WebGL, so a weight is encoded as opacity, relative to the largest weight of its head.
+      const rowMax = new Map<number, number>()
+      for (const e of graph.edges) if (e.weight !== undefined && e.head !== undefined) rowMax.set(e.head, Math.max(rowMax.get(e.head) ?? 0, e.weight))
       for (const e of graph.edges) {
         const from = locations.get(e.from), to = locations.get(e.to); if (!from || !to) continue
         const a = from.clone().setY(.4), b = to.clone().setY(.4), mid = a.clone().lerp(b, .5); mid.y += .45 + (e.head ?? 0) * .14
         const curve = new THREE.QuadraticBezierCurve3(a, mid, b), color = e.head === undefined ? '#686252' : HEAD_COLORS[e.head]
-        const style = { color, transparent: true, opacity: focus === null || e.head === undefined || e.head === focus ? .65 : .32 }
+        const share = e.weight !== undefined && e.head !== undefined && rowMax.get(e.head) ? .3 + .7 * e.weight / rowMax.get(e.head)! : .65
+        const style = { color, transparent: true, opacity: (focus === null || e.head === undefined || e.head === focus ? 1 : .45) * share }
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(32)), e.path === 'score' ? new THREE.LineDashedMaterial({ ...style, dashSize: .25, gapSize: .14 }) : new THREE.LineBasicMaterial(style)); line.computeLineDistances(); line.userData.edgeId = e.id; group.add(line)
         const point = new THREE.Mesh(new THREE.SphereGeometry(.085, 8, 6), new THREE.MeshBasicMaterial({ color })); group.add(point); moving.push({ mesh: point, curve, segment: e.segment })
         group.add(new THREE.ArrowHelper(curve.getTangent(.93).normalize(), curve.getPoint(.9), .3, color, .22, .13))
@@ -93,11 +103,12 @@ export default function TraceScene(props: SceneProps) {
     }
     const lost = (e: Event) => { e.preventDefault(); latest.current.onUnavailable() }, visibility = () => { if (document.hidden) { cancelAnimationFrame(request); request = 0 } else invalidate() }
     renderer.domElement.addEventListener('pointerdown', down); renderer.domElement.addEventListener('pointerup', pick); renderer.domElement.addEventListener('webglcontextlost', lost); document.addEventListener('visibilitychange', visibility)
-    api.current = { refresh, reset, invalidate }; refresh(); resize()
+    api.current = { refresh, reset, invalidate, setAnimate: on => { controls.enableDamping = on; invalidate() } }; refresh(); resize()
     return () => { disposed = true; cancelAnimationFrame(request); observer.disconnect(); controls.dispose(); clear(); renderer.domElement.removeEventListener('pointerdown', down); renderer.domElement.removeEventListener('pointerup', pick); renderer.domElement.removeEventListener('webglcontextlost', lost); document.removeEventListener('visibilitychange', visibility); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); labels.remove(); api.current = undefined }
   }, [])
   useEffect(() => { api.current?.refresh() }, [props.graph, props.selection, props.focus])
   useEffect(() => { api.current?.invalidate() }, [props.progress])
   useEffect(() => { api.current?.reset() }, [props.cameraReset])
-  return <div className="arch-three-scene" ref={host} data-testid={`scene-${props.mechanism}`}><div className="arch-scene-caption">{props.graph.structural ? 'Layers × Shared memory' : 'All Heads · one computed layer'}<span>Drag to orbit · Scroll to zoom</span></div></div>
+  useEffect(() => { api.current?.setAnimate(props.animate !== false) }, [props.animate])
+  return <div className="arch-three-scene" ref={host} data-testid={`scene-${props.mechanism}`} data-renderer="3d" data-animate={props.animate !== false}><div className="arch-scene-caption">{props.graph.structural ? 'Layers × Shared memory' : 'All Heads · one computed layer'}<span>Drag to orbit · Scroll to zoom</span></div></div>
 }
