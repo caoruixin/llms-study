@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ARCHITECTURE_MODELS, CATALOG_VERSION, CATALOG_VERIFIED_ON, CLASSIC_BASELINE, getArchitectureModel, modelSearchText, parameterLabel } from '../data/architectureModels'
+import { ARCHITECTURE_MODELS, CATALOG_VERSION, CATALOG_VERIFIED_ON, CLASSIC_BASELINE, UNPROFILED_RELEASES, getArchitectureModel, modelSearchText, parameterLabel } from '../data/architectureModels'
 import { ARCHITECTURE_AXES, type ArchitectureModel } from '../data/architectureTypes'
 import { TERMS } from '../data/architectureTerms'
+import { vendorOfFamily, vendorsInUse } from '../data/architectureVendors'
 import { Glossary, Term } from './architecture/Term'
 import './architecture/architecture.css'
 
@@ -46,7 +47,7 @@ function ModelDetails({ model }: { model: ArchitectureModel }) {
         return <article className={`arch-axis ${c.disclosed ? '' : 'arch-undisclosed'}`} key={axis.id}>
           <span className="arch-eyebrow">{axis.english} · {axis.chinese}</span><small className="arch-baseline">Baseline · {b.label}</small>
           <h5>{c.label}</h5><p>{c.explanation}</p><p className="arch-impact">Inference impact · {c.implication}</p>
-          <div className="arch-inline">{c.terms.map(t => <span className="arch-tag" key={t}><Term id={t} full /></span>)}</div>
+          <div className="arch-inline">{c.terms.map(t => <span className="arch-tag" key={t}><Term id={t} full />{c.classified?.includes(t) && <small title="本目录的分类：依据见上方说明，不是厂商对该模型的用语"> · classified</small>}</span>)}</div>
           <div className="arch-source-links">{c.sourceIds.map(id => { const s = model.sources.find(s => s.id === id); return s && <a key={id} href={s.url} title={s.locator} target="_blank" rel="noreferrer">{s.title} ↗</a> })}</div>
         </article>
       })}</div>
@@ -73,12 +74,12 @@ export default function ModelEvolution() {
   const openId = params.get('model')
   const compareIds = [...new Set((params.get('models') ?? '').split(','))].filter(id => getArchitectureModel(id)).slice(0, 3)
   const update = (key: string, value: string) => setParams(p => { if (value) p.set(key, value); else p.delete(key); return p }, { replace: true })
-  const models = useMemo(() => ARCHITECTURE_MODELS.filter(m => (!query || modelSearchText(m).includes(query.toLowerCase())) && (vendor === 'all' || m.vendor === vendor) && (feature === 'all' || m.changes.some(c => c.terms.includes(feature as never)))), [query, vendor, feature])
+  const models = useMemo(() => ARCHITECTURE_MODELS.filter(m => (!query || modelSearchText(m).includes(query.toLowerCase())) && (vendor === 'all' || m.vendorId === vendor) && (feature === 'all' || m.changes.some(c => c.terms.includes(feature as never)))), [query, vendor, feature])
   const toggleCompare = (id: string) => update('models', (compareIds.includes(id) ? compareIds.filter(x => x !== id) : [...compareIds, id].slice(0, 3)).join(','))
   return <div className="architecture-catalog">
     <header className="arch-hero"><div><div className="arch-eyebrow">ARCHITECTURE ATLAS / {CATALOG_VERIFIED_ON}</div><h2>理解每一次架构变化。</h2><p>从 Embedding 到 Decode，沿八个维度观察开放权重模型。结构、推理影响与官方证据，一起阅读。</p></div><div className="arch-hero-count"><strong>{ARCHITECTURE_MODELS.length}</strong><span>Architecture profiles</span><small>Snapshot {CATALOG_VERSION}</small></div></header>
     <div className="arch-filters arch-box"><label className="arch-search">Search models<input type="search" placeholder="名称、架构、英文术语…" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <label>Provider<select aria-label="Provider" value={vendor} onChange={e => setVendor(e.target.value)}><option value="all">All providers</option>{[...new Set(ARCHITECTURE_MODELS.map(m => m.vendor))].sort().map(v => <option key={v}>{v}</option>)}</select></label>
+      <label>Provider<select aria-label="Provider" value={vendor} onChange={e => setVendor(e.target.value)}><option value="all">All providers</option>{vendorsInUse(ARCHITECTURE_MODELS).map(v => <option key={v.id} value={v.id} title={v.chinese}>{v.name}</option>)}</select></label>
       <label>Architecture feature<select aria-label="Architecture feature" value={feature} onChange={e => setFeature(e.target.value)}><option value="all">All features</option>{Object.values(TERMS).map(t => <option key={t.id} value={t.id}>{t.short} · {t.chinese}</option>)}</select></label><span className="arch-muted">{models.length} models · Newest first</span>
     </div>
     <div className="arch-compare-bar"><strong>Compare {compareIds.length}/3</strong><span>{compareIds.length ? compareIds.map(id => <button key={id} onClick={() => toggleCompare(id)} title="移出对比">{getArchitectureModel(id)!.name} ×</button>) : '勾选 2–3 个模型，逐项并排比较'}</span>{compareIds.length > 0 && <button className="arch-link-button" onClick={() => update('models', '')}>Clear</button>}</div>
@@ -93,13 +94,14 @@ export default function ModelEvolution() {
           <span className="arch-model-date">{m.released}<small>{m.vendor}</small></span><span className="arch-model-title"><strong>{m.name}</strong><span>{parameterLabel(m)} <i>Context {m.context}</i></span></span><span className="arch-expand">{open ? '−' : '+'}</span>
         </button><label className="arch-checkbox"><input type="checkbox" aria-label={`Compare ${m.name}`} checked={compareIds.includes(m.id)} disabled={!compareIds.includes(m.id) && compareIds.length >= 3} onChange={() => toggleCompare(m.id)} /> Compare</label></div>
         <div className="arch-model-brief"><p>{m.summary}</p><div className="arch-inline">{highlights.map(c => c && <span className="arch-tag" key={c.axis}>{c.label}</span>)}</div>
-          <div className="arch-model-meta"><div className="arch-inline">{m.mechanisms.map(id => <Link key={id} className="arch-mechanism-link" onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })} to={`/architecture?tab=attention&mechanism=${id}&model=${m.id}`} title={`${TERMS[id].english} · ${TERMS[id].chinese}`}>{TERMS[id].short} <span>3D ↗</span></Link>)}</div>
+          <div className="arch-model-meta"><div className="arch-inline">{m.mechanisms.map(id => <Link key={id} className="arch-mechanism-link" onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })} to={`/architecture?tab=attention&mechanism=${id}&from=${m.id}`} title={`${TERMS[id].english} · ${TERMS[id].chinese}`}>{TERMS[id].short} <span>3D ↗</span></Link>)}</div>
           {mainEvidence && <a className="arch-key-result" href={m.sources.find(s => s.id === mainEvidence.sourceId)!.url} target="_blank" rel="noreferrer">{mainEvidence.metric} <strong>{mainEvidence.value} {mainEvidence.unit}</strong> · {kinds[mainEvidence.kind]} ↗</a>}</div>
           <div className="arch-card-footer"><span>License · {m.license}</span><span>Verified · {m.verifiedOn}</span><a href={m.weightsUrl} target="_blank" rel="noreferrer">Official weights ↗</a></div>
         </div>
         {open && <div id={`detail-${m.id}`}><ModelDetails model={m} /></div>}
       </article>
     })}
+    {UNPROFILED_RELEASES.length > 0 && <p className="arch-muted" data-testid="unprofiled-releases">Released · architecture not disclosed <span>已发布，但官方资料不足以支撑三个维度，暂不建档：</span>{UNPROFILED_RELEASES.map((r, i) => <span key={r.weightsUrl}>{i > 0 && '；'}<a href={r.weightsUrl} target="_blank" rel="noreferrer" title={r.reason}>{r.name} ↗</a> · {vendorOfFamily(r.family).name} · {r.released}</span>)}</p>}
     <Glossary />
     <p className="arch-muted">目录独立于旧 ModelSpec / KVSpec。复杂模型暂不自动加入显存计算器；“未披露”不代表不存在。仅提供月份的发布记录按月排序，同月不推断先后。</p>
   </div>

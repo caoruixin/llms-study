@@ -1,3 +1,4 @@
+import type { FamilyId, VendorId } from './architectureVendors'
 export type MechanismId = 'mha' | 'mqa' | 'gqa' | 'mla' | 'dsa' | 'qsa' | 'msa' | 'swa' | 'csa' | 'hca' | 'gdn' | 'kda' | 'csa2'
 export type TermId = MechanismId | 'ced' | 'rope' | 'moe' | 'mtp' | 'dspark' | 'engram' | 'ngram' | 'gr' | 'mhc' | 'attnres' | 'ssm' | 'kv-sharing' | 'state' | 'indexer'
 export interface ArchitectureTerm {
@@ -24,6 +25,12 @@ export interface ArchitectureChange {
   implication: string
   sourceIds: string[]
   disclosed: boolean
+  /**
+   * Terms on this axis that are OUR taxonomy mapping (from config fields, head counts or identity with a predecessor),
+   * not a name the vendor uses for this model. When set, `explanation` must say so in one plain sentence
+   * (「本目录的分类」) and name the basis. Vendor-stated terms are simply not listed here.
+   */
+  classified?: TermId[]
 }
 export interface BenchmarkEvidence {
   id: string
@@ -49,9 +56,10 @@ export interface ArchitectureParameters {
 export interface ArchitectureModel {
   id: string
   legacyModelId?: string
-  family: string
+  family: FamilyId
   name: string
-  vendor: string
+  vendorId: VendorId // derived from `family` through FAMILIES; never authored per entry
+  vendor: string // vendor display name, derived from `vendorId`
   released: string // YYYY-MM or YYYY-MM-DD; never invent the day
   verifiedOn: string
   weightsUrl: string
@@ -79,3 +87,12 @@ export const ARCHITECTURE_AXES: { id: AxisId; english: string; chinese: string }
   { id: 'decoding', english: 'Prediction & Decoding', chinese: '预测与解码' },
   { id: 'training', english: 'Training & Precision', chinese: '训练与精度' },
 ]
+/** An official open-weight release that exists but does not meet the three-source-backed-axes rule for a profile. */
+export interface UnprofiledRelease {
+  name: string
+  family: FamilyId
+  released: string // YYYY-MM or YYYY-MM-DD
+  weightsUrl: string
+  reason: string
+  verifiedOn: string
+}

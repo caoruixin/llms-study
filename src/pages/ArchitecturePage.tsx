@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import SegmentedTabs from '../components/ui/SegmentedTabs'
 import TransformerDiagram from '../components/TransformerDiagram'
@@ -8,15 +8,17 @@ import { Glossary } from '../components/architecture/Term'
 const AttentionLab = lazy(() => import('../components/architecture/AttentionLab'))
 import { isPromoExpired, PRICING, PRICING_NOTES, PRICING_VERIFIED_ON } from '../data/pricing'
 import type { PriceRow } from '../data/types'
+import { paramsForTab, tabFromParams, type ArchitectureTab } from '../lib/architectureUrl'
 
-const TABS = [
+// Tab ids and the query params each tab owns live in src/lib/architectureUrl.ts.
+const TABS: readonly { id: ArchitectureTab; label: string }[] = [
   { id: 'transformer', label: '经典 Transformer' },
   { id: 'evolution', label: '模型演进' },
   { id: 'attention', label: '注意力演进' },
   { id: 'pricing', label: '模型 API 横评' },
-] as const
+]
 
-type TabId = (typeof TABS)[number]['id']
+type TabId = ArchitectureTab
 
 // 价目表数字格式化：表格行与卡片共用，避免公式双份
 function fmtPrice(currency: 'USD' | 'RMB', v: number | null) {
@@ -49,11 +51,17 @@ const MAX_AS_OF = PRICING.reduce((m, p) => (p.asOf > m ? p.asOf : m), PRICING[0]
 
 export default function ArchitecturePage() {
   const [params, setParams] = useSearchParams()
-  const requested = params.get('tab')
-  const tab: TabId = TABS.some(t => t.id === requested) ? requested as TabId : 'transformer'
-  const setTab = (tab: TabId) => setParams(p => { p.set('tab', tab); return p })
+  const tab: TabId = tabFromParams(params)
+  // Per-tab memory of the params each tab owns. It follows the URL (so <Link> navigations are covered too);
+  // switching tabs drops the other tab's params and restores the target tab's last state.
+  const memory = useRef<Partial<Record<TabId, URLSearchParams>>>({})
+  useEffect(() => { memory.current[tab] = paramsForTab(params, tab) }, [params, tab])
+  const setTab = (next: TabId) => {
+    memory.current[tab] = paramsForTab(params, tab)
+    setParams(paramsForTab(params, next, memory.current[next]))
+  }
   const openMechanism = (id: string) => {
-    setParams(p => { p.set('tab', 'attention'); p.set('mechanism', id); return p })
+    setParams(p => { const next = paramsForTab(p, 'attention'); next.set('mechanism', id); return next })
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
 

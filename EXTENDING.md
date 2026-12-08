@@ -17,8 +17,9 @@
 
 | 想扩展什么 | 改哪个文件 | 类型约束 | 要碰组件吗 |
 |---|---|---|---|
-| 新增开源模型 | `src/data/models.ts` | `ModelSpec` | 否（卡片/diff/计算器自动出现） |
-| 新增注意力机制 | `src/data/types.ts` 的 `AttentionType` + `src/data/attention.ts` | union 字面量 + `AttentionStage` | 否 |
+| 新增模型演进目录条目（`/architecture?tab=evolution`） | `src/data/architectureModels.ts` + `architectureRevisions.ts`（厂商/家族在 `architectureVendors.ts`） | `ArchitectureModel`（经 `fresh({...})`；八维度 + 官方来源 + 固定 revision） | 否 |
+| 新增显存/推理计算器模型（`/inference`） | `src/data/models.ts` | `ModelSpec` | 否（计算器自动出现；进目录还需在 `architectureModels.ts` 的 `LEGACY` 登记） |
+| 新增架构术语 / 注意力变体 | `src/data/architectureTypes.ts` 的 `TermId` + `architectureTerms.ts`；速查表在 `src/data/attention.ts` | union 字面量 + `ArchitectureTerm`（**不要**扩 `MechanismId`：它与 Attention 实验室内核耦合） | 否 |
 | 新增 GPU / 机架 | `src/data/hardware.ts` | `GpuChip` / `RackSystem`（分层实体，禁跨层对比） | 否 |
 | 新增推理引擎/算子/组件 | `src/data/stack.ts` 对应层的 `components` | `StackComponent`（what + interview 两段） | 否 |
 | 新增推理架构图/组件 | `src/data/archAtlas.ts` | `ArchDiagram` / `ArchComponentDef`（组件全局注册一次，图内只声明放置；含数字的 benefit 必带 `sourceIdx`） | 否 |
@@ -45,36 +46,77 @@
 > `/inference` 成本状态口径：`systemTps` 是“每容量单元的系统输出 TPS”，`hourlyCost` 是当前 `gpuCount` 对应的整集群时成本。
 > 场景的模型/GPU/量化/batch/ISL/OSL/容量单元变化会使旧 TPS 指纹失效；API 与自建比较统一使用“每百万输出 token”。
 
-## 演练 ①：新增一个模型（例：Qwen4 发布了）
+## 演练 ①：新增一个模型（例：Qwen4-35B-A3B 发布了）
 
-`src/data/models.ts` 追加一个 `ModelSpec`：
+模型有两个互相独立的入口，先确定要加到哪一个：
+
+**A. 模型演进目录**（`/architecture?tab=evolution`，绝大多数情况）。完整规则见
+[`docs/architecture-lab.md` 的「证据维护」](docs/architecture-lab.md#证据维护)，要点：
+
+1. **先核验，再写条目。** 运行只读脚本拿到官方仓库的 commit SHA、licence tag、gated 状态与提交历史，
+   然后在该 SHA 上阅读 README / config.json / LICENSE：
+
+   ```bash
+   node scripts/architecture-revisions.mjs --commits Qwen/Qwen4-35B-A3B
+   # 阅读 https://huggingface.co/Qwen/Qwen4-35B-A3B/raw/<sha>/README.md 与 config.json
+   ```
+
+2. **准入门槛**：官方组织仓库含权重并记录 40 位 SHA；许可证读自仓库；发布日期来自官方公告或首次权重提交
+   （只确定月份就写 `YYYY-MM`）；八个维度至少三个有官方来源。不足三个维度 → 写进 `UNPROFILED_RELEASES`
+   （列表下方一行脚注）；读不到文件（gated）→ 不收录。二手报道的数字只是线索，不能抄进来。
+3. 在 `src/data/architectureRevisions.ts` 追加仓库的 `revision` / `verifiedOn` / `weightFiles`。
+4. 在 `src/data/architectureModels.ts` 里**当次核验批次**的 `makeAuthoring('<核验日期>')` 块内追加一个 `fresh({...})`：
+
+   ```ts
+   fresh({ id: 'qwen4-35b-a3b', family: 'Qwen', name: 'Qwen4-35B-A3B', released: '2026-12', weightsUrl: hf('Qwen/Qwen4-35B-A3B'),
+     license: 'Apache 2.0', predecessorId: 'qwen38-flash-next',          // 同 family，且来源支持才填
+     parameters: { backboneB: 35, activeB: 3, lookupB: 20, predictionHeadB: 2, note: '…官方口径…' },  // 来源没写的填 null / 省略
+     context: '1,048,576 native', mechanisms: ['gdn', 'qsa'],             // 只能用已有的 13 个 MechanismId
+     summary: '…', changes: [/* 已披露的维度；缺的自动显示 Not disclosed */], evidence: [/* ≤3 条，带评测条件 */],
+     sources: [source(hf('Qwen/Qwen4-35B-A3B')), source(hf('Qwen/Qwen4-35B-A3B/blob/main/config.json'), 'Official configuration', '…', 'config')],
+     topology: topology([/* 4–5 个节点 */]) }),
+   ```
+
+   - **不写 `vendor`**：厂商由 `family` 经 `architectureVendors.ts` 的 `FAMILIES` → `VENDORS` 派生，Provider 筛选因此每个厂商只有一项。
+     新 family / 新官方 HF 组织先在该文件登记。
+   - `source()` / `fresh()` 自动带上该批次的核验日期，仓库内链接自动固定到已记录的 revision。**不要**改动未重读条目的日期或 revision。
+   - 维度用 `decoder() input() rope() rms() attention([...]) moe(...) mtp()` 等辅助函数；来源不是模型卡时用 `cite(change(...), 'config', 'paper')` 标注。
+   - 新的 Attention 变体不在 13 个 `MechanismId` 内：只加 `TermId`（`architectureTypes.ts` + `architectureTerms.ts`），不扩 `MechanismId`。
+   - 机制名称以厂商对该模型的原话为准。目录术语若是我们依据 config / 头数 / 与前代一致性做的归类，用 `classify(change(...), 'term')` 标出，
+     并在说明里写一句「…是本目录的分类」和依据；依赖前代时把前代的模型卡与 config 也列入 `sources`（id 为 `predecessor` / `predecessor-config`）。
+5. 更新 `CATALOG_VERSION` / `CATALOG_VERIFIED_ON`，刷新 `src/data/attention.ts` 的「代表模型」列，
+   跑 `npx vitest run src/data/architectureModels.test.ts`（来源、revision、前代、厂商、日期规则都有断言）。
+
+**B. `/inference` 显存与成本计算器**（需要可计算的 KV 维度时才加）。`src/data/models.ts` 追加一个 `ModelSpec`：
 
 ```ts
 {
-  id: 'qwen4-500b',
-  name: 'Qwen4-500B-A20B',
-  vendor: '阿里 Qwen',
+  id: 'qwen4-35b',
+  name: 'Qwen4-35B-A3B',
+  vendor: '阿里 Qwen',             // 仅计算器页面使用；目录的厂商名不读这里
   year: 2026,
-  totalParamsB: 500,
-  activeParamsB: 20,
-  moe: { experts: 512, activePerToken: 8 },
+  totalParamsB: 35,
+  activeParamsB: 3,
+  moe: { experts: 256, activePerToken: 8 },
   attentionType: 'GDN',            // 已有类型直接用
-  kvSpec: { kind: 'unsupported', note: '官方未公布维度' },  // ← 关键：三选一
+  kvSpec: { kind: 'unsupported', note: 'GDN 状态 + QSA 稀疏 KV，旧公式不适用' },  // ← 关键：三选一
   contextK: 1000,
   license: 'Apache 2.0',
   multimodal: true,
   sourceUrl: 'https://...',        // 溯源必填
-  asOf: '2026-08',
+  asOf: '2026-12',
   diffVsTransformer: ['...'],
   highlights: [{ title: '...', what: '一句话机制', why: '为什么重要' }],
 }
 ```
 
-加完即自动获得：演进卡片（含 diff 高亮）、对比表行、显存计算器条目。
 - `kvSpec.kind` 是**判别式联合**：`mha-gqa` / `mla` 给维度就能算显存；查不到维度就用
   `unsupported`——计算器会显示「该架构不支持数值估算」而不是编造数字。**宁可不算，不给伪精确**。
-- 如果它带来了全新注意力机制：在 `types.ts` 的 `AttentionType` 加一个字面量，
-  在 `attention.ts` 演进表加一行。TypeScript 会在所有 switch 分支处报错提示你补全。
+- `models.ts` 的模型**不会自动**进入目录：还要在 `architectureModels.ts` 的 `LEGACY` 记录里登记
+  `{ family, repo, predecessorId?, changes }`。漏登记时该模型被排除在目录之外，并且
+  `architectureModels.test.ts` 失败（`LEGACY_UNMAPPED` 非空），不会再出现 `huggingface.co/undefined` 链接。
+- 如果它带来了计算器需要区分的全新注意力类型：在 `types.ts` 的 `AttentionType` 加一个字面量，
+  TypeScript 会在所有 switch 分支处报错提示你补全。
 
 ## 演练 ②：新增推理算子/框架（例：chunked prefill、LMDeploy）
 

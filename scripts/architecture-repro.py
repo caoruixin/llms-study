@@ -57,16 +57,27 @@ with sync_playwright() as p:
    page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
    overlap=page.evaluate(OVERLAPS);assert not overlap,(m,overlap)
   goto('tab=evolution')
-  total=page.locator('.arch-model').count();assert total>=22
+  total=page.locator('.arch-model').count();assert total>=30
   page.get_by_label('Search models').fill('N-gram');assert 1<=page.locator('.arch-model').count()<total
-  page.get_by_label('Provider',exact=True).select_option('Qwen');page.get_by_label('Architecture feature').select_option('gdn');assert page.locator('.arch-model').count()>=1
+  # One option per vendor (derived from the family registry): no '阿里 Qwen' / '智谱 Z.ai' duplicates.
+  providers=page.get_by_label('Provider',exact=True).locator('option').all_inner_texts();assert len(providers)==len(set(providers)),providers
+  assert [p for p in providers if 'Qwen' in p]==['Qwen'] and [p for p in providers if 'Z.ai' in p]==['Z.ai'],providers
+  page.get_by_label('Provider',exact=True).select_option(label='Qwen');page.get_by_label('Architecture feature').select_option('gdn');assert page.locator('.arch-model').count()>=4
+  assert page.locator('a[href*="huggingface.co/undefined"]').count()==0
   page.get_by_label('Search models').fill('xyz-no-match');expect(page.get_by_text('没有匹配的模型。',exact=False)).to_be_visible()
   page.get_by_role('button',name='清除筛选',exact=True).click();assert page.locator('.arch-model').count()==total
   boxes=page.get_by_role('checkbox');boxes.nth(0).check();boxes.nth(1).check();boxes.nth(2).check();expect(boxes.nth(3)).to_be_disabled()
   page.reload();page.wait_for_load_state('networkidle');expect(page.get_by_role('region',name='Model comparison')).to_be_visible()
-  page.get_by_role('button',name='Clear',exact=True).click();page.locator('.arch-model-toggle').filter(has_text='DeepSeek-V4.1-Flash').click()
+  # Select by id: 'DeepSeek-V4.1-Flash' is also a prefix of the 1017 refresh entry.
+  page.get_by_role('button',name='Clear',exact=True).click();page.locator('.arch-model-toggle[aria-controls="detail-deepseek-v41-flash"]').click()
   expect(page.get_by_text('Parameter accounting',exact=False)).to_be_visible()
   page.locator('.arch-model.is-open .arch-mechanism-link').first.click();expect(page.get_by_label('Primary mechanism')).to_have_value('csa2')
+  # Mechanism links carry from=<model>; the evolution tab's own `model` param must not leak into the attention tab.
+  expect(page).to_have_url(re.compile(r'from=deepseek-v41-flash(?:&|$)'));assert 'model=' not in page.url,page.url
+  # Switching back restores the evolution tab's own state (the card that was open) and drops the attention params.
+  page.get_by_role('tab',name='模型演进',exact=True).click();expect(page.locator('.arch-model.is-open')).to_have_count(1)
+  assert 'model=deepseek-v41-flash' in page.url and 'mechanism=' not in page.url and 'from=' not in page.url,page.url
+  page.get_by_role('tab',name='注意力演进',exact=True).click();expect(page.get_by_label('Primary mechanism')).to_have_value('csa2');assert 'model=' not in page.url,page.url
   # Old five-phase links migrate once by token + meaning, not by raw frame index.
   goto('tab=attention&mechanism=mha&frame=37')
   expect(page.get_by_test_id('trace-position')).to_have_text('46 / 48');expect(page).to_have_url(re.compile(r'trace=2'))
