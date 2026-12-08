@@ -1,10 +1,11 @@
 // Small pieces shared by the evolution views.
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CATALOG_VERIFIED_ON, getArchitectureModel } from '../../data/architectureModels'
 import { TERMS } from '../../data/architectureTerms'
 import type { ArchitectureModel } from '../../data/architectureTypes'
-import { attentionLabLink } from '../../lib/architectureUrl'
+import { attentionLabLink, evolutionReturn } from '../../lib/architectureUrl'
+import { familyHref } from '../../lib/attention/families'
 import { badgeText, defaultBaselineKind, diffModel, hasArchitectureChange, headlineBadges, summarizeDiff, type AxisStatus, type BaselineKind, type HeadlineBadge } from '../../lib/evolution/axisDiff'
 import { daysBetween } from '../../lib/evolution/releaseDate'
 
@@ -85,22 +86,31 @@ export function BadgeChips({ model }: { model: ArchitectureModel }) {
   )
 }
 
-/** Links from a model's attention mechanisms into the Attention lab. `from` records the source; no `model` param. */
-export function MechanismChips({ model }: { model: ArchitectureModel }) {
+/**
+ * Links from a model's attention mechanisms into the Attention tab. The primary link explains the mechanism: it
+ * opens the Guide on that mechanism's family step (chapter 3). `lab` adds a secondary link straight into the Lab,
+ * where there is room for it (the dossier). `from` records the source model and `back` the evolution tab's state at
+ * this moment (view, selected model, compare selection, storyline beat), so the family step's "← Back to <model>"
+ * returns to exactly this state — also after a reload there. No `model` param is carried over as such.
+ */
+export function MechanismChips({ model, lab = false }: { model: ArchitectureModel; lab?: boolean }) {
+  const [params] = useSearchParams()
   if (!model.mechanisms.length) return null
+  const back = evolutionReturn(params) || undefined
+  const toTop = () => window.scrollTo({ top: 0, behavior: 'instant' })
   return (
     <span className="arch-evo-mechs">
       {model.mechanisms.map(id => (
-        <Link
-          key={id}
-          className="arch-evo-mech"
-          data-testid="evo-mechanism-link"
-          to={attentionLabLink(id, { from: model.id })}
-          title={`${TERMS[id].english} · ${TERMS[id].chinese}`}
-          onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}
-        >
-          {TERMS[id].short} <span>Lab ↗</span>
-        </Link>
+        <span key={id} className="arch-evo-mech-pair">
+          <Link className="arch-evo-mech" data-testid="evo-mechanism-link" data-mechanism={id} to={familyHref(id, { from: model.id, back })} title={`${TERMS[id].english} · ${TERMS[id].chinese}`} onClick={toTop}>
+            {TERMS[id].short} <span>Explain · 讲解 →</span>
+          </Link>
+          {lab && (
+            <Link className="arch-evo-mech is-lab" data-testid="evo-mechanism-lab" data-mechanism={id} to={attentionLabLink(id, { from: model.id })} aria-label={`${TERMS[id].short}: open in the Attention lab`} onClick={toTop}>
+              Lab ↗
+            </Link>
+          )}
+        </span>
       ))}
     </span>
   )

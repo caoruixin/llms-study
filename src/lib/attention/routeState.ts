@@ -33,8 +33,13 @@ export function labFrameIsPastStart(frame: string | null, trace: string | null):
 export type AttentionMode = 'guide' | 'lab'
 export const ATTENTION_MODES: readonly AttentionMode[] = ['guide', 'lab']
 
-/** Params owned by the Guide: chapter (1-based), step (1-based), query token (1-based, t1…t6), head (0-based, H0…H3). */
-export const GUIDE_PARAMS = ['lesson', 'step', 'q', 'h'] as const
+/**
+ * Params owned by the Guide: chapter (1-based), step (1-based), query token (1-based, t1…t6), head (0-based, H0…H3),
+ * and — only on the steps that declare them (lessonSteps.ts) — `m`, the mechanism selected inside a chapter-3 family
+ * step, and `n`, the step's own number (prompt length, window size, top-k).
+ * `m` is deliberately not the Lab's `mechanism`: that one is a Lab marker, and a Guide URL must never carry it.
+ */
+export const GUIDE_PARAMS = ['lesson', 'step', 'q', 'h', 'm', 'n'] as const
 /** Params owned by the Lab (unchanged from before the Guide existed). */
 export const LAB_PARAMS = ['mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2'] as const
 /** Lab params whose presence alone says "this link is about the Lab". `trace` / `frame` are judged by the frame. */
@@ -68,7 +73,7 @@ export function resolveAttentionRoute(params: URLSearchParams): AttentionRoute {
 }
 
 // Canonical key order: the same order `TAB_PARAMS.attention` keeps, so a tab round trip does not reshuffle a URL.
-const ORDER: readonly string[] = ['tab', 'mode', ...GUIDE_PARAMS, ...LAB_PARAMS, 'from']
+const ORDER: readonly string[] = ['tab', 'mode', ...GUIDE_PARAMS, ...LAB_PARAMS, 'from', 'back']
 function ordered(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams()
   for (const key of ORDER) {
@@ -126,6 +131,8 @@ export interface LabLinkOptions {
   head2?: number
   /** Context only: the catalog model or storyline beat the link was opened from. */
   from?: string
+  /** Context only: the evolution tab's state to return to (architectureUrl.ts `evolutionReturn`). */
+  back?: string
 }
 
 /** Router path (inside the HashRouter) that opens the Lab, optionally on a mechanism and frame. */
@@ -143,6 +150,7 @@ export function labHref(mechanism?: string, options: LabLinkOptions = {}): strin
   if (options.head !== undefined) next.set('head', String(options.head))
   if (options.head2 !== undefined) next.set('head2', String(options.head2))
   if (options.from) next.set('from', options.from)
+  if (options.back) next.set('back', options.back)
   return `/architecture?${next.toString()}`
 }
 
@@ -155,7 +163,14 @@ export interface GuideLinkOptions {
   q?: number
   /** Head, 0-based (H0…H3). */
   h?: number
+  /** Mechanism selected inside a chapter-3 family step. */
+  m?: string
+  /** The step's own number: prompt length, window size or top-k. */
+  n?: number
+  /** Context only: the catalog model the link was opened from. A family step shows a "Back to" link for it. */
   from?: string
+  /** Context only: the evolution tab's state that "Back to" returns to (architectureUrl.ts `evolutionReturn`). */
+  back?: string
 }
 
 /** Router path that opens the Guide. `lesson` is always written: it is what marks a Guide URL. */
@@ -166,6 +181,9 @@ export function guideHref(options: GuideLinkOptions = {}): string {
   if (options.step !== undefined) next.set('step', String(options.step))
   if (options.q !== undefined) next.set('q', String(options.q))
   if (options.h !== undefined) next.set('h', String(options.h))
+  if (options.m) next.set('m', options.m)
+  if (options.n !== undefined) next.set('n', String(options.n))
   if (options.from) next.set('from', options.from)
+  if (options.back) next.set('back', options.back)
   return `/architecture?${next.toString()}`
 }

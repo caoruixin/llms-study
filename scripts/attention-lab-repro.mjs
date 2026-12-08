@@ -98,7 +98,9 @@ async function open(browser, options = {}, initScript = GPU_TRACKING) {
   const frame = async () => Number((await position()).split(' / ')[0]) - 1
   const seek = async f => { await page.getByLabel('Trace position', { exact: true }).fill(String(f)); await eq(position, `${f + 1} / 48`, 'trace position') }
   const svg = id => page.locator(`svg${t(`scene-${id}`)}`)
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  // Measured against the layout viewport too: under mobile emulation `innerWidth` grows with the content, so
+  // `scrollWidth - innerWidth` alone reads 0 on a page that does overflow.
+  const overflow = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth))
   const shot = async (name, selector = t('attn-lab')) => {
     if (!shots) return
     const chrome = await page.addStyleTag({ content: 'header.sticky, nav.fixed { visibility: hidden !important }' })

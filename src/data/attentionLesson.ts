@@ -1,8 +1,11 @@
-// Copy for the Guided lesson of the Attention tab (chapter 1). English labels and headings, Chinese explanations.
+// Copy for the Guided lesson of the Attention tab. English labels and headings, Chinese explanations.
+// This file holds everything the lesson frame needs on first paint: all of chapter 1, plus the chapter titles and
+// step headings of chapters 2 and 3. The bodies of chapters 2 and 3 live in attentionLesson2.ts and
+// attentionFamilies.ts and are loaded with those chapters' lazy chunks.
 // The step structure (ids, formula focus, Lab stage) lives in src/lib/attention/lessonSteps.ts; the numbers in
 // src/lib/attention/lesson.ts. Nothing here is computed: a sentence that quotes a number is written by the UI.
 import type { ConceptId } from './architectureTerms'
-import type { LessonStepId } from '../lib/attention/lessonSteps'
+import type { CacheStepId, EvolutionStepId, LessonStepId } from '../lib/attention/lessonSteps'
 
 /** Plain text, with the first mention of a basic concept marked so the UI can attach its popover. */
 export type LessonText = readonly (string | { concept: ConceptId; text: string })[]
@@ -198,11 +201,145 @@ export const LESSON_CLOSING = {
   recapChinese: '你现在知道了',
   labLink: 'Open this in the Lab',
   labLinkChinese: '在实验室里看完整轨迹',
-  labNote: 'Lab 用的是另一句话（8 个 token）和另一组数字，计算步骤和这里一样。那里多出的 Prepare Memory 和 Route 两个阶段，讲的是缓存和稀疏选择。',
+  labNote: 'Lab 用的是另一句话（8 个 token）和另一组数字，计算步骤和这里一样。那里多出的 Prepare Memory 和 Route 两个阶段，讲的是缓存和稀疏选择——第 2、3 章会讲到。',
   nextLabel: 'Next: why a KV cache',
   nextChinese: '下一章：为什么需要 KV Cache',
-  nextStatus: 'coming soon',
 } as const
+
+// ── Chapters and the headings of chapters 2 and 3 ──────────────────────────────────────────────────────────────
+
+export interface LessonChapterCopy {
+  eyebrow: string
+  /** English title. */
+  title: string
+  /** Chinese title. */
+  chinese: string
+  /** One or two plain sentences under the title. */
+  lead: string
+}
+
+export const LESSON_CHAPTER_COPY: Record<1 | 2 | 3, LessonChapterCopy> = {
+  1: { eyebrow: LESSON_INTRO.eyebrow, title: LESSON_INTRO.title, chinese: LESSON_INTRO.chinese, lead: LESSON_INTRO.lead },
+  2: {
+    eyebrow: 'GUIDED LESSON · CHAPTER 2',
+    title: 'Why a KV cache',
+    chinese: '为什么需要 KV Cache',
+    lead: '还是那句六个词的话。这一章看生成时每一步要用到什么、为什么要把 K 和 V 存起来，以及存下来要占多少地方。',
+  },
+  3: {
+    eyebrow: 'GUIDED LESSON · CHAPTER 3',
+    title: 'How attention evolved',
+    chinese: '注意力怎么演进',
+    lead: '缓存越来越大，于是有了各种改法。这一章把实验室里的 13 种机制按「解决什么问题」分成六族，每一族只看它改了第 1 章那张图的哪里。',
+  },
+}
+
+export function chapterCopy(lesson: number): LessonChapterCopy {
+  return LESSON_CHAPTER_COPY[lesson as 1 | 2 | 3] ?? LESSON_CHAPTER_COPY[1]
+}
+
+export const LESSON_CHAPTER_NAV = {
+  label: 'Chapters',
+  chinese: '章节',
+  /** `{n}` is replaced by the chapter number. */
+  chapter: 'Chapter {n}',
+  nextChapter: 'Next chapter',
+  prevChapter: 'Previous chapter',
+} as const
+
+export interface LessonStepHeading {
+  /** English heading. */
+  title: string
+  /** Chinese heading. */
+  chinese: string
+  /** Short English label for the step rail (at most 10 characters). */
+  rail: string
+  /** What to add after "In the Lab this is the <stage> stage" — or after "In the Lab" when no one stage fits. */
+  labNote: string
+}
+
+export const LESSON_STEP_HEADINGS: Record<CacheStepId | EvolutionStepId, LessonStepHeading> = {
+  // Chapter 2
+  generate: {
+    title: 'Generation is one token at a time',
+    chinese: '生成是一个一个来的',
+    rail: 'One by one',
+    labNote: '当前 token 的 Q、K、V 在这一步算出来；历史 token 的 K/V 来自缓存，不用重算。',
+  },
+  recompute: {
+    title: 'Recomputing vs. remembering',
+    chinese: '重算还是记住',
+    rail: 'Cache',
+    labNote: '刚算出的 K/V 在这一步追加到缓存的最后一列。',
+  },
+  prefill: {
+    title: 'Prefill and decode',
+    chinese: '预填充与逐个生成',
+    rail: 'Prefill',
+    labNote: 'Lab 的 8 个 token 里，前 5 个是 Prefill，后 3 个是逐个 Decode；每个 token 都在这一步写进缓存。',
+  },
+  cost: {
+    title: 'What the cache costs',
+    chinese: '缓存有多大',
+    rail: 'Cost',
+    labNote: 'Lab 页面底部的 State growth 图用的是同一种算法，配置是它自己的教学尺寸（4 层、4 个 head、每个 4 维）。',
+  },
+  levers: {
+    title: 'So what would you change?',
+    chinese: '那可以改哪里',
+    rail: 'Levers',
+    labNote: 'Lab 里每种机制的 Memory ledger（存了多少）和 Reads this step（读了多少），对应的就是这里的两条式子。',
+  },
+  // Chapter 3
+  overview: {
+    title: 'One picture, six families of changes',
+    chinese: '一张图，六族改法',
+    rail: 'Overview',
+    labNote: 'Lab 里每种机制走的都是同样的六个阶段；这一章告诉你每种机制该先看哪一步。',
+  },
+  share: {
+    title: 'Share K/V across heads',
+    chinese: '多个 Head 共用 K/V',
+    rail: 'Share K/V',
+    labNote: '看缓存有几行：每个 KV 组一行，行首写着哪几个 Head 共用它。',
+  },
+  latent: {
+    title: 'Store something smaller',
+    chinese: '存得更小',
+    rail: 'Latent',
+    labNote: '看写进缓存的是什么：不是完整的 K/V，而是一个 latent 和一小段位置 key。',
+  },
+  window: {
+    title: 'Keep only a window',
+    chinese: '只留一段窗口',
+    rail: 'Window',
+    labNote: '看哪一列被淘汰：当前 token 写入之后，窗口之外的那一列从缓存里删掉。',
+  },
+  sparse: {
+    title: 'Read only what matters',
+    chinese: '只读选中的',
+    rail: 'Sparse',
+    labNote: '这是普通注意力里空着的那一步：索引器在这里打分，挑出这一步要读的 token。',
+  },
+  summaries: {
+    title: 'Compress and share history',
+    chinese: '压缩并共享历史',
+    rail: 'Summaries',
+    labNote: '看一块 token 凑满的那一刻：它们被压成一条摘要写进缓存。',
+  },
+  state: {
+    title: 'Replace the cache with a state',
+    chinese: '用固定大小的状态代替缓存',
+    rail: 'State',
+    labNote: '这类机制的阶段名不同。先看 Write 这一步：把还没记住的部分写进状态，而状态的大小始终不变。',
+  },
+  recap: {
+    title: 'Recap: who changes what',
+    chinese: '回顾：谁改了哪里',
+    rail: 'Recap',
+    labNote: '每一族都可以在 Lab 里看完整的计算过程；下面给了一个建议的起点。',
+  },
+}
 
 export const LESSON_MODE_COPY = {
   guide: { label: 'Guide', chinese: '导览', line: 'Step by step, one idea at a time · 一步一个概念' },

@@ -104,3 +104,40 @@ Out of scope: the pricing tab (`src/data/pricing.ts`, as of 2026-08) and `src/da
 - Lesson uses its own sentence, not the Lab's, to avoid "same sentence, different numbers".
 - 3D scene is kept as opt-in rather than removed.
 - Old catalog entries keep their 2026-09-12 verification date.
+
+## Delivery record
+
+Added after delivery (2026-12-08). The plan body above is unchanged and is kept as approved; where it differs from what shipped, this section and `docs/architecture-lab.md` are current.
+
+**Shipped commits** (branch `feat/architecture-learner-refresh`)
+
+| Commit | Phase | What it delivered |
+| --- | --- | --- |
+| `93e7961` | 1 — Catalog refresh and data hygiene | Catalog to 2026-12-07 (22 → 30 open-weight profiles, per-entry `verifiedOn`), vendors derived from families (`architectureVendors.ts`), the `LEGACY` record, `TAB_PARAMS` / `paramsForTab` so one tab's params cannot leak into another, `scripts/architecture-revisions.mjs`. |
+| `c88f05a` | 2 — Evolution tab redesign | Evolution map (vendor lanes, quarter-based time axis), seven-beat storyline, model dossier (lineage strip, axis diff, parameter facts, provenance), catalog list with compare tray and sheet, `Term` / `Concept` popovers and `CONCEPTS`. |
+| `c5e25e3` | 3a — Guided lesson, chapter 1 | The Guide \| Lab switch and routing (`routeState.ts`), chapter 1 "How one head computes attention" (seven steps on the sentence 「小猫 追 老鼠 因为 它 饿」, `lesson.ts`), keyboard and focus handling. |
+| `79bb2c8` | 3b part 1 — Readable Lab | Lab split into `attention/lab/*`, the 2D diagram as the default renderer (`layout2d.ts`), per-mechanism captions, step-paced playback with opt-in Auto, "This step" / "Go deeper", 3D as an opt-in (`view=3d`). |
+
+**3b part 2 — lesson chapters 2 and 3** (implemented on the same branch as the change that follows `79bb2c8`; its acceptance record, dated 2026-12-08, is in `docs/architecture-lab.md`): chapter 2 "Why a KV cache" (five steps), chapter 3 "How attention evolved" (overview, six family steps, recap), the chapter switcher and cross-chapter navigation, the "Storage and reads at a glance" table read from the Lab engine, and the retarget of the evolution tab's mechanism chips, storyline beats and the reference table to the family steps ("Explain · 讲解 →", with "Lab ↗" kept as the secondary link).
+
+**Decisions that differ from the plan text**
+
+- Chapter 3 has **six** families, not the five listed in the plan: the compress-and-share-history line (CSA / HCA / CSA2) is its own family, matching the Lab's caption families and the storyline's separate "Read sparsely" and "Compress and share history" beats.
+- Chapter 2 does not embed the Lab's `GrowthChart` (its styles ship only with the Lab chunk). It uses the same accounting as pure functions (`cacheCost.ts`), pinned to the Lab's `memoryLedger` by a test.
+- The lesson's family step selects a mechanism with its own `m` param (plus `n` for a step's own number), not the Lab's `mechanism`, which stays a Lab marker.
+- Links from the evolution tab into a family step carry `from` (the model) and `back` (the evolution tab's state at that moment), so "← Back to <model>" returns to the exact state the reader left, also after a reload.
+
+**Browser regression scripts.** The plan refers to `scripts/architecture-repro.py` and `scripts/evolution-repro.py`. Neither exists any more: the Python script asserted the old "one canvas by default" behaviour and was deleted, and the evolution script was written in Node from the start. Three Node Playwright scripts (Chromium only) replace them, each run against the dev server and against a `vite preview` build:
+
+- `scripts/evolution-repro.mjs` — the evolution tab (map, storyline, dossier, list, compare, links into the Attention tab).
+- `scripts/attention-guide-repro.mjs` — the Guide (all three chapters, on-screen numbers against the app's own pure modules, links in and out) and the Guide | Lab routing.
+- `scripts/attention-lab-repro.mjs` — the Lab (2D diagram, captions, playback, shortcuts, opt-in 3D).
+
+**Intentionally out of scope**
+
+- The pricing tab (`src/data/pricing.ts`) and the inference calculators' model list (`src/data/models.ts`).
+- Re-verifying the 22 catalog entries dated 2026-09-12 (they keep their verification date and pinned revisions).
+- Meta Muse Spark Open (gated repository; could not be verified, so it has no profile).
+- New Lab mechanisms: the 13 `MechanismId`s, the engine and the audited theory records are unchanged by Phase 3.
+- Recomputed numbers on the lesson sentence for the latent, summaries and state families — the lesson shows structure and storage accounting there, and the Lab has the full computation.
+- WebKit coverage in the browser scripts (Chromium only since the Python script was retired).

@@ -70,6 +70,8 @@ export const TERM_PLAIN: Partial<Record<TermId, string>> = {
 export type ConceptId =
   // Attention basics, taught step by step in the Guided lesson of the Attention tab.
   | 'query' | 'key' | 'value' | 'attention-head' | 'dot-product' | 'softmax' | 'causal-mask' | 'attention-weight'
+  // Used by chapters 2 and 3 of the Guided lesson.
+  | 'latent' | 'sliding-window' | 'state-matrix'
   | 'kv-cache' | 'prefill' | 'decode' | 'total-active' | 'moe-router' | 'rmsnorm' | 'pre-norm' | 'swiglu' | 'rope-basics' | 'low-bit' | 'qat' | 'ablation' | 'draft-head' | 'linear-attention' | 'context-window' | 'top-k'
 export interface ArchitectureConcept {
   id: ConceptId
@@ -89,7 +91,10 @@ export const CONCEPTS: Record<ConceptId, ArchitectureConcept> = {
   'attention-weight': concept('attention-weight', 'Attention Weight', '注意力权重', 'Softmax 之后的那排数：一个 token 把注意力分给每个可见 token 的比例，加起来等于 1。权重越大，那个 token 的 Value 在输出里占得越多。'),
   'kv-cache': concept('kv-cache', 'KV Cache', 'KV 缓存', '生成时把每个已处理 token 的 Key / Value 存下来，后面的 token 直接读取，不必重算。它是每个请求自己的运行时状态，通常随上下文变长而变大。'),
   prefill: concept('prefill', 'Prefill', '预填充', '把已有的输入一次性送进模型、建立缓存的阶段；输入里的各个位置可以并行计算。'),
-  decode: concept('decode', 'Decode', '逐 token 解码', '在已有缓存的基础上一次生成一个 token 的阶段；每生成一个，就把它的状态追加进缓存。'),
+  decode: concept('decode', 'Decode', '逐 token 解码', '在已有缓存的基础上一次处理一个新 token 的阶段：先把它的 K/V 追加进缓存，再让它读取缓存（包括它自己刚写入的那一条）。'),
+  latent: concept('latent', 'Latent Vector', '潜在向量', '把一个长向量先投影成短得多的向量再保存，这个短向量就叫 latent；需要时再用另一个矩阵把它升回原来的长度。存 latent 比存原向量省空间。'),
+  'sliding-window': concept('sliding-window', 'Sliding Window', '滑动窗口', '只保留最近固定数量的 token：每来一个新 token，最旧的那个就被移出窗口。窗口之外的内容不再能被直接读到。'),
+  'state-matrix': concept('state-matrix', 'State Matrix', '状态矩阵', '一张大小固定的表，用来累积到目前为止所有 token 留下的信息。每来一个 token 就更新这张表，而不是往缓存里追加一条。'),
   'total-active': concept('total-active', 'Total vs Active Parameters', '总参数与激活参数', '总参数是需要存储和加载的全部权重；激活参数是处理一个 token 时真正参与计算的那一部分。Dense 模型两者相同，MoE 模型的激活参数只是总参数的一部分。'),
   'moe-router': concept('moe-router', 'MoE Expert / Router', '专家与路由器', 'MoE 把前馈层拆成许多并列的专家子网络；路由器为每个 token 打分并挑出少数几个专家来计算，其余专家这一步不参与。'),
   rmsnorm: concept('rmsnorm', 'RMSNorm', '均方根归一化', '只按向量的均方根做缩放、不减均值的归一化，比 LayerNorm 计算更简单，是现代 LLM 常用的归一化方式。'),

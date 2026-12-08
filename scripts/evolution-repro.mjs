@@ -53,7 +53,9 @@ async function open(browser, options = {}) {
     await page.waitForSelector(t('evo-root'))
   }
   const params = () => new URLSearchParams(page.url().split('?')[1] ?? '')
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  // Measured against the layout viewport too: under mobile emulation `innerWidth` grows with the content, so
+  // `scrollWidth - innerWidth` alone reads 0 on a page that does overflow.
+  const overflow = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth))
   const shot = async (name, locator) => { if (shots) await (locator ?? page).screenshot({ path: join(shots, `${name}.png`) }) }
   return { context, page, errors, goto, params, overflow, shot }
 }
@@ -259,13 +261,19 @@ async function desktop(browser, label, options) {
     await page.locator(t('evo-beat-prev')).click(); await eq(() => params().get('beat'), 'sparse-read', 'Prev')
     await page.locator(t('evo-beat-start')).click(); await eq(() => params().get('model'), 'deepseek-v32', '"Start with" selects the model')
     await eq(() => page.locator(`${t('evo-dossier')}`).getAttribute('data-model-id'), 'deepseek-v32', 'dossier follows')
+    // The beat's primary link explains the mechanism it introduces (the Guide's family step for DSA, chapter 3
+    // step 5); the Lab link stays as the secondary one.
+    await eq(() => page.locator(t('evo-beat-explain')).getAttribute('href'), '#/architecture?tab=attention&lesson=3&step=5&m=dsa&from=deepseek-v32&back=model%3Ddeepseek-v32%26beat%3Dsparse-read', 'explain link (carries the tab state for the way back)')
+    await check(async () => (await page.locator(t('evo-beat-explain')).innerText()).trim() === 'Explain · 讲解 →', 'explain link label')
     const lab = await page.locator(t('evo-beat-lab')).getAttribute('href')
     await check(/tab=attention/.test(lab) && /mechanism=mla/.test(lab) && /from=deepseek-v32/.test(lab) && !/[?&]model=/.test(lab), `lab link ${lab}`)
+    await check(async () => (await page.locator(t('evo-beat-lab')).innerText()).trim() === 'Lab ↗', 'lab link label')
     await page.locator(`${t('evo-beat')}[data-beat-id="baseline"]`).click()
     await check(() => page.locator(t('evo-beat-prev')).isDisabled(), 'Prev is disabled on the first beat')
     await page.locator(`${t('evo-beat')}[data-beat-id="beyond-attention"]`).click()
     await check(() => page.locator(t('evo-beat-next')).isDisabled(), 'Next is disabled on the last beat')
     await eq(() => page.locator(t('evo-beat-lab')).count(), 0, 'no lab link where it does not apply')
+    await eq(() => page.locator(t('evo-beat-explain')).count(), 0, 'and no explain link either')
     await page.locator(t('evo-beat-clear')).click(); await eq(() => params().get('beat'), null, 'Close clears the beat')
     await eq(() => page.locator(`${t('evo-node')}[data-state="dim"]`).count(), 0, 'no dimming without a beat')
   })
@@ -324,8 +332,16 @@ async function desktop(browser, label, options) {
     await eq(() => params().get('model'), 'glm-52', 'row select sets model')
     await eq(() => page.locator(`${row('glm-52')} ${t('evo-dossier')}`).getAttribute('data-model-id'), 'glm-52', 'dossier opens inline under the row')
     await check(async () => (await page.locator(`${row('glm-52')} ${t('evo-row-toggle')}`).innerText()).includes('~IndexShare'), 'row badge')
+    // Mechanism chips explain the mechanism (the Guide's family step); the inline dossier adds a "Lab ↗" chip per
+    // mechanism as the secondary link.
     const chips = await page.locator(t('evo-mechanism-link')).allInnerTexts()
-    await check(chips.length > 30 && chips.every(c => /Lab ↗$/.test(c.trim()) && !c.includes('3D')), 'mechanism chips read "Lab ↗"')
+    await check(chips.length > 30 && chips.every(c => /Explain · 讲解 →$/.test(c.trim()) && !c.includes('3D')), 'mechanism chips read "Explain · 讲解 →"')
+    const chipHrefs = await page.locator(t('evo-mechanism-link')).evaluateAll(links => links.map(el => el.getAttribute('href')))
+    await check(chipHrefs.every(href => /^#\/architecture\?tab=attention&lesson=3&step=[2-7]&m=[a-z0-9]+&from=[a-z0-9-]+&back=[A-Za-z0-9%._-]+$/.test(href)), `chips link to a family step with m, from and the state to return to ${chipHrefs.find(href => !/lesson=3.*&back=/.test(href))}`)
+    await eq(() => page.locator(`${row('glm-52')} .arch-evo-row-side ${t('evo-mechanism-lab')}`).count(), 0, 'compact rows carry the explain link only')
+    const labChips = await page.locator(`${row('glm-52')} ${t('evo-dossier')} ${t('evo-mechanism-lab')}`).allInnerTexts()
+    await check(labChips.length >= 1 && labChips.every(c => c.trim() === 'Lab ↗'), `the dossier keeps a "Lab ↗" link per mechanism ${JSON.stringify(labChips)}`)
+    await eq(() => page.locator(`${row('glm-52')} ${t('evo-dossier')} ${t('evo-mechanism-lab')}`).first().getAttribute('href'), '#/architecture?tab=attention&mechanism=dsa&trace=2&frame=45&from=glm-52', 'dossier Lab link')
     await eq(() => page.locator('a[href*="huggingface.co/undefined"]').count(), 0, 'undefined weight links')
     await check(async () => (await overflow()) <= 0, 'page overflows horizontally')
     const small = await smallestText(page); await check(small.size >= 12, `text below 12px: ${small.size}px in ${small.text}`)
@@ -402,9 +418,28 @@ async function desktop(browser, label, options) {
     await eq(() => page.locator(`${t('arch-glossary')} a button`).count(), 0, 'no button nested in a glossary link')
   })
 
-  await step(name('mechanism chip opens the attention tab with mechanism + from, and tab round trips restore state'), async () => {
+  await step(name('mechanism chip explains the mechanism (Guide family step, m + from), the dossier\'s Lab chip opens the Lab, and tab round trips restore state'), async () => {
     await goto('tab=evolution&evo=list&beat=moe&model=deepseek-v41-flash')
+    // The primary chip: the Guide's family step for that mechanism (CSA2 → chapter 3, step 6).
     await page.locator(`${row('deepseek-v41-flash')} .arch-evo-row-side ${t('evo-mechanism-link')}`).first().click()
+    await page.waitForSelector('[data-testid="attn-guide"][data-step-id="summaries"]')
+    await eq(() => page.locator(t('attn-guide')).getAttribute('data-mechanism'), 'csa2', 'the chip\'s mechanism is selected in the family step')
+    await eq(() => params().get('tab'), 'attention', 'tab'); await eq(() => params().get('from'), 'deepseek-v41-flash', 'from param')
+    await eq(() => params().get('lesson'), '3', 'lesson'); await eq(() => params().get('step'), '6', 'step'); await eq(() => params().get('m'), 'csa2', 'm')
+    for (const key of ['model', 'models', 'evo', 'beat', 'vendor', 'feature', 'cmp', 'mechanism']) await eq(() => params().get(key), null, `${key} must not leak into the attention tab`)
+    // The family step links back to the model, and Back returns to the list as it was.
+    // The family step's "← Back to <model>" returns to the tab's state as it was left — view, beat and model — and
+    // so does the browser's Back.
+    await eq(() => page.locator(t('attn-back-model')).getAttribute('href'), '#/architecture?tab=evolution&model=deepseek-v41-flash&evo=list&beat=moe', 'Back to the model, in the state the tab was left')
+    await page.locator(t('attn-back-model')).click(); await page.waitForSelector(t('evo-root'))
+    await eq(() => params().get('evo'), 'list', 'Back link: list view'); await eq(() => params().get('beat'), 'moe', 'Back link: beat'); await eq(() => params().get('model'), 'deepseek-v41-flash', 'Back link: model')
+    for (const key of ['lesson', 'step', 'm', 'from', 'back']) await eq(() => params().get(key), null, `${key} must not leak into the evolution tab`)
+    await eq(() => page.locator(`${t('evo-beat')}[aria-pressed="true"]`).getAttribute('data-beat-id'), 'moe', 'Back link: beat selected in the rail')
+    await page.goBack(); await page.waitForSelector('[data-testid="attn-guide"][data-step-id="summaries"]')
+    await page.goBack(); await page.waitForSelector(t('evo-root'))
+    await eq(() => params().get('evo'), 'list', 'Back: list view'); await eq(() => params().get('beat'), 'moe', 'Back: beat'); await eq(() => params().get('model'), 'deepseek-v41-flash', 'Back: model')
+    // The secondary chip in the dossier goes straight to the Lab.
+    await page.locator(`${row('deepseek-v41-flash')} ${t('evo-dossier')} ${t('evo-mechanism-lab')}`).first().click()
     await page.getByLabel('Primary mechanism').waitFor()
     await eq(() => page.getByLabel('Primary mechanism').inputValue(), 'csa2', 'lab mechanism')
     await eq(() => params().get('tab'), 'attention', 'tab'); await eq(() => params().get('from'), 'deepseek-v41-flash', 'from param')

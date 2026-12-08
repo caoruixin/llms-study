@@ -20,6 +20,9 @@
 | 新增模型演进目录条目（`/architecture?tab=evolution`） | `src/data/architectureModels.ts` + `architectureRevisions.ts`（厂商/家族在 `architectureVendors.ts`） | `ArchitectureModel`（经 `fresh({...})`；八维度 + 官方来源 + 固定 revision） | 否 |
 | 新增显存/推理计算器模型（`/inference`） | `src/data/models.ts` | `ModelSpec` | 否（计算器自动出现；进目录还需在 `architectureModels.ts` 的 `LEGACY` 登记） |
 | 新增架构术语 / 注意力变体 | `src/data/architectureTypes.ts` 的 `TermId` + `architectureTerms.ts`；速查表在 `src/data/attention.ts` | union 字面量 + `ArchitectureTerm`（**不要**扩 `MechanismId`：它与 Attention 实验室内核耦合） | 否 |
+| 新增一种实验室机制（第 14 个 `MechanismId`） | 见下文「演练 ①-b」：引擎、理论记录、说明文字、2D 布局、课程的族 | `MechanismId` + 一串由测试强制的登记点 | 多半要（课程里那一族的图） |
+| 新增课程的基础概念（Concept 弹层） | `src/data/architectureTerms.ts` 的 `ConceptId` + `CONCEPTS`（同步 `architectureTerms.test.ts` 的清单） | 一两句中文、≤120 字、以句号结尾；不进 `TERMS` | 否 |
+| 改导览文案（第 1–3 章） | `src/data/attentionLesson.ts`（第 1 章、各章标题与每步标题）、`attentionLesson2.ts`（第 2 章）、`attentionFamilies.ts`（第 3 章） | `lessonSteps.test.ts` / `lessonChapters.test.ts` 的文案约束 | 否 |
 | 新增 GPU / 机架 | `src/data/hardware.ts` | `GpuChip` / `RackSystem`（分层实体，禁跨层对比） | 否 |
 | 新增推理引擎/算子/组件 | `src/data/stack.ts` 对应层的 `components` | `StackComponent`（what + interview 两段） | 否 |
 | 新增推理架构图/组件 | `src/data/archAtlas.ts` | `ArchDiagram` / `ArchComponentDef`（组件全局注册一次，图内只声明放置；含数字的 benefit 必带 `sourceIdx`） | 否 |
@@ -100,6 +103,11 @@
    （来源、revision、前代、厂商、日期、故事覆盖与数字、差异表、布局不重叠都有断言），
    再跑浏览器回归 `node scripts/evolution-repro.mjs`（先 `npm run dev`）。
 
+> 新模型用到的机制已经在 13 个 `MechanismId` 之内时，不需要为课程做任何事：它列进 `mechanisms` 之后，
+> 导览第 3 章那一族的「哪些模型在用」（`modelsUsing`，最多 3 个，厂商原话在前、`classified` 在后、新的在前）
+> 和演进页的 “Explain · 讲解 →” 标签都会自动带上它。`familyModels.test.ts` 钉了几条当前结果（例如 CSA2 的两个模型、
+> 目录里没有模型列出 MHA / MQA），目录变了要同步更新。
+
 **B. `/inference` 显存与成本计算器**（需要可计算的 KV 维度时才加）。`src/data/models.ts` 追加一个 `ModelSpec`：
 
 ```ts
@@ -130,6 +138,47 @@
   `architectureModels.test.ts` 失败（`LEGACY_UNMAPPED` 非空），不会再出现 `huggingface.co/undefined` 链接。
 - 如果它带来了计算器需要区分的全新注意力类型：在 `types.ts` 的 `AttentionType` 加一个字面量，
   TypeScript 会在所有 switch 分支处报错提示你补全。
+
+## 演练 ①-b：给 Attention 实验室和导览新增一种机制
+
+平时**不要**做这件事：目录里的新变体只加 `TermId`（见上）。只有当它值得一条可以逐步播放、逐数核对的轨迹时才扩
+`MechanismId`。扩的时候，下面每一处都有测试卡着，漏一处就会失败。细则在
+[`docs/architecture-lab.md`](docs/architecture-lab.md) 与 [`docs/attention-theory-audit.md`](docs/attention-theory-audit.md)。
+
+1. **类型与术语**：`architectureTypes.ts` 的 `MechanismId`（它也是 `TermId`）；`architectureTerms.ts` 的 `TERMS`、`TERM_PLAIN`、
+   `MECHANISMS`；`src/data/attention.ts` 的速查表一行。
+2. **引擎**（`src/lib/attention/engine.ts`）：轨迹怎么算（`buildAttentionTrace` 里的分支）、存什么（`storageRegions` /
+   `memoryLedger`）、几份 K/V（`kvHeadCount`）。配 `engine.test.ts` 的独立算例与 `sceneGraph.test.ts` 的语义断言。
+   固定系数是公开的教学数值，不是 checkpoint 权重。
+3. **理论记录**：`src/data/attentionTheory.ts` 一条（官方来源、定位、已实现、省略项、公式），并在
+   `docs/attention-theory-audit.md` 的逐机制表里加一行。之后任何界面文字都只能改写这条记录，不能新增行为。
+4. **说明文字**（`src/data/attentionCaptions.ts`）：`CAPTION_FAMILY` 归入一个家族，`OVERRIDES` 写它不同的阶段，
+   `EMPTY_STAGES` 列出对它为空的阶段，需要点名的基础机制写进 `CAPTION_BASES`，`MECHANISM_GROUPS` 决定工具栏位置；
+   `src/lib/attention/formulaFocus.ts` 的 `FORMULA_FOCUS` 给公式每个子句标阶段。
+5. **2D 布局**（`src/lib/attention/layout2d.ts`）：选三种变体之一（attention：token 列网格；recurrent：每个 Head 一列的状态；
+   structural：层 × 角色）。`sceneGraph.ts` 给节点的 `role` / `kvGroup` / `cols` 要齐；`layout2d.test.ts` 对
+   「每种机制 × 48 帧 × 三种宽度」做不出界、不重叠、竖线零相交的检查。
+6. **导览第 3 章的族**（学习者从这里认识它）：
+   - `src/lib/attention/families.ts`：把它加进 `LESSON_FAMILIES` 里**恰好一族**的 `mechanisms`——必须是第 4 步所选
+     `CAPTION_FAMILY` 对应的那一族；在 `FAMILY_LAB_STAGE` 里给它一个 “Open in the Lab” 的落点（最后一个 token 上、最能看到它
+     自己的阶段，不能是它的空阶段）。如果它建在另一种机制的缓存上（像 DSA 之于 MLA、QSA / MSA 之于 GQA），
+     在 `FAMILY_BASES` 里登记底座（须与第 4 步的 `CAPTION_BASES` 一致）：族内存储表会把底座排在它前面，
+     表下的分解说明（「它 = 底座 + Indexer K」）由 `familyStats` 算出。
+   - `src/data/attentionFamilies.ts`：在那一族的 `mechanisms` 里写它的一句话（只说它自己，不点名同族的别的机制；
+     「实验室里…」的数字必须是引擎的数字）。族的 Same / Changes / Saves / Costs 四行若因它而不再成立，要改写。
+   - 这样之后，那一步的机制选择、Term 弹层、Lab 链接、「哪些模型在用」、「存多少、读多少」表（`familyStats` 直接读引擎）
+     和概览的完整表都会自动带上它。
+   - 族的图（`src/components/architecture/attention/lessonFigures3.tsx`）按机制分支的地方要补：共用 K/V 的组数
+     （`GROUPS_OF`）、稀疏一族的挑选粒度、摘要一族的压缩比 / 跨层、状态一族的衰减。能不能在课程句子上**如实重算**，
+     取决于它是否只改「读哪些 token」或「K/V 归谁」——否则只画结构和存储的账，并在 `numbersNote` 里说明。
+   - 一种全新的思路（不属于现有六族）= 新的 `CaptionFamily` + 新的 `FamilyId`：`FAMILY_IDS`、`LESSON_FAMILIES`、
+     `attentionLesson.ts` 的 `LESSON_STEP_HEADINGS`（标题）、`FAMILY_COPY`、`lessonSteps.ts` 里它的公式焦点 / 实验室阶段 /
+     数字范围、一个新的图组件，以及第 2 章 `COST_LEVERS` 里它改的是哪一项（每一族都必须能从某一项到达）。
+7. **要同步更新的钉住的表**：`families.test.ts`（各族成员、每种机制的 Lab 阶段）、`familyStats.test.ts`（13 行存储表与两种排序）、
+   `lessonChapters.test.ts`（每种机制恰有一句）、`captions.test.ts`、`architectureTerms.test.ts`（机制数）。
+8. **验证**：`npx vitest run src/lib/attention src/data src/components/architecture`，再在 dev server 和
+   `vite preview` 上各跑 `node scripts/attention-lab-repro.mjs <url>` 与 `node scripts/attention-guide-repro.mjs <url>`
+   （两个脚本的期望值都来自应用自己的纯模块，新机制会自动进入「13 × 6 阶段」「每个 Open in the Lab」之类的循环）。
 
 ## 演练 ②：新增推理算子/框架（例：chunked prefill、LMDeploy）
 

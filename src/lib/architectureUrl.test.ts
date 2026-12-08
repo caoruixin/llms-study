@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PHASES, TOKENS, TRACE_VERSION, frameFromUrl } from './attention/engine'
 import { LESSON_LAB_LINK } from './attention/lessonSteps'
-import { ARCHITECTURE_TABS, DEFAULT_EVOLUTION_STATE, LAB_LINK_FRAME, LAB_LINK_TRACE, MAX_COMPARE, TAB_PARAMS, attentionLabLink, evolutionLink, evolutionParams, paramsForTab, readEvolutionState, tabFromParams, type ArchitectureTab, type EvolutionState } from './architectureUrl'
+import { ARCHITECTURE_TABS, DEFAULT_EVOLUTION_STATE, LAB_LINK_FRAME, LAB_LINK_TRACE, MAX_COMPARE, TAB_PARAMS, attentionLabLink, evolutionLink, evolutionParams, evolutionReturn, evolutionReturnLink, paramsForTab, readEvolutionState, tabFromParams, type ArchitectureTab, type EvolutionState } from './architectureUrl'
 
 const q = (query: string) => new URLSearchParams(query)
 const out = (query: string, tab: ArchitectureTab, remembered?: string) => paramsForTab(q(query), tab, remembered === undefined ? undefined : q(remembered)).toString()
@@ -10,7 +10,7 @@ describe('architecture tab URL params', () => {
   it('declares which params each tab owns, with no param owned twice', () => {
     expect(Object.keys(TAB_PARAMS).sort()).toEqual([...ARCHITECTURE_TABS].sort())
     expect(TAB_PARAMS.evolution).toEqual(['model', 'models', 'evo', 'cmp', 'beat', 'vendor', 'feature'])
-    expect(TAB_PARAMS.attention).toEqual(['mode', 'lesson', 'step', 'q', 'h', 'mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'])
+    expect(TAB_PARAMS.attention).toEqual(['mode', 'lesson', 'step', 'q', 'h', 'm', 'n', 'mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from', 'back'])
     expect(TAB_PARAMS.transformer).toEqual([])
     expect(TAB_PARAMS.pricing).toEqual([])
     const all = Object.values(TAB_PARAMS).flat()
@@ -32,6 +32,8 @@ describe('architecture tab URL params', () => {
     ['params owned by no tab are dropped', 'tab=evolution&model=a&utm_source=x', 'evolution', 'tab=evolution&model=a'],
     ['empty values are dropped', 'tab=evolution&model=&models=', 'evolution', 'tab=evolution'],
     ['attention keeps the Guide params: mode, lesson, step, q, h', 'tab=attention&h=2&q=3&step=5&lesson=1&mode=guide', 'attention', 'tab=attention&mode=guide&lesson=1&step=5&q=3&h=2'],
+    ['attention keeps the Guide\'s mechanism and number (m, n) after q and h', 'tab=attention&from=kimi-k3&n=4&m=msa&step=5&lesson=3', 'attention', 'tab=attention&lesson=3&step=5&m=msa&n=4&from=kimi-k3'],
+    ['attention → evolution drops m and n', 'tab=attention&lesson=3&step=5&m=msa&n=4', 'evolution', 'tab=evolution'],
     ['attention keeps mode=lab ahead of the Lab params', 'tab=attention&mechanism=kda&trace=2&frame=45&mode=lab', 'attention', 'tab=attention&mode=lab&mechanism=kda&trace=2&frame=45'],
     ['attention → evolution drops the Guide params', 'tab=attention&mode=guide&lesson=1&step=5&q=3&h=2', 'evolution', 'tab=evolution'],
     ['attention → transformer drops the Guide params', 'tab=attention&lesson=1&step=7&h=3', 'transformer', 'tab=transformer'],
@@ -40,7 +42,7 @@ describe('architecture tab URL params', () => {
 
   it('always sets tab, for every source and target tab', () => {
     for (const from of ARCHITECTURE_TABS) for (const to of ARCHITECTURE_TABS) {
-      const result = paramsForTab(q(`tab=${from}&model=m&models=m,n&evo=list&cmp=1&beat=moe&vendor=qwen&feature=gdn&mode=lab&lesson=1&step=3&q=2&h=1&mechanism=gqa&compare=mla&trace=2&frame=7&view=2d&head=1&head2=2&from=m`), to)
+      const result = paramsForTab(q(`tab=${from}&model=m&models=m,n&evo=list&cmp=1&beat=moe&vendor=qwen&feature=gdn&mode=lab&lesson=1&step=3&q=2&h=1&m=gqa&n=3&mechanism=gqa&compare=mla&trace=2&frame=7&view=2d&head=1&head2=2&from=m&back=model%3Dm`), to)
       expect(result.get('tab')).toBe(to)
       expect([...result.keys()].filter(k => k !== 'tab').sort()).toEqual([...TAB_PARAMS[to]].sort())
     }
@@ -149,6 +151,41 @@ describe('evolution tab state', () => {
     const params = q('tab=evolution&models=a,b&utm=1')
     readEvolutionState(params, known)
     expect(params.toString()).toBe('tab=evolution&models=a%2Cb&utm=1')
+  })
+
+  it('carries the evolution tab\'s state out of the tab and builds the way back from it', () => {
+    // What a link out of the tab carries: the tab's own params, in canonical order, without `tab`.
+    expect(evolutionReturn(q('tab=evolution'))).toBe('')
+    expect(evolutionReturn(q('tab=evolution&model=deepseek-v3'))).toBe('model=deepseek-v3')
+    expect(evolutionReturn(q('tab=evolution&beat=kv-compress&evo=map&models=deepseek-v3,glm-45&model=deepseek-v3'))).toBe('model=deepseek-v3&models=deepseek-v3%2Cglm-45&evo=map&beat=kv-compress')
+    expect(evolutionReturn(q('tab=evolution&evo=list&vendor=qwen&feature=gdn&cmp=1&utm=x&mechanism=kda'))).toBe('evo=list&cmp=1&vendor=qwen&feature=gdn')
+    // The way back is exactly that state…
+    const states = [
+      'tab=evolution&model=deepseek-v3&models=deepseek-v3%2Cglm-45&evo=map&beat=kv-compress',
+      'tab=evolution&model=deepseek-v41-flash&models=deepseek-v41-flash%2Cdeepseek-v4-pro&evo=list&cmp=1&beat=shared-history&vendor=deepseek&feature=csa2',
+      'tab=evolution&evo=list',
+      'tab=evolution&beat=sparse-read',
+    ]
+    for (const state of states) {
+      const back = evolutionReturn(q(state))
+      expect(evolutionReturnLink(back, 'kimi-k3'), state).toBe(`/architecture?${state}`)
+      // …and it survives being carried as one URL param of the attention tab (and a tab round trip there).
+      const carried = q(`tab=attention&lesson=3&step=3&m=mla&from=deepseek-v3`)
+      carried.set('back', back)
+      const reread = paramsForTab(q(carried.toString()), 'attention')
+      expect(reread.get('back')).toBe(back)
+      expect(evolutionReturnLink(reread.get('back'), 'kimi-k3')).toBe(`/architecture?${state}`)
+      // Every state the evolution tab can write round-trips through it.
+      expect(evolutionReturnLink(evolutionReturn(evolutionParams(readEvolutionState(q(state), { models: ['deepseek-v3', 'glm-45', 'deepseek-v41-flash', 'deepseek-v4-pro'], beats: ['kv-compress', 'shared-history', 'sparse-read'], vendors: ['deepseek'], features: ['csa2'] })))), state).toBe(`/architecture?${state}`)
+    }
+    // Without a carried state: the model's dossier, or the bare tab.
+    expect(evolutionReturnLink(null, 'kimi-k3')).toBe('/architecture?tab=evolution&model=kimi-k3')
+    expect(evolutionReturnLink('', 'kimi-k3')).toBe('/architecture?tab=evolution&model=kimi-k3')
+    expect(evolutionReturnLink(undefined)).toBe('/architecture?tab=evolution')
+    // Only evolution-owned params are honoured: nothing else can be smuggled back through `back`.
+    expect(evolutionReturnLink('model=a&tab=pricing&mechanism=kda&lesson=3&from=x&utm=1', 'b')).toBe('/architecture?tab=evolution&model=a')
+    expect(evolutionReturnLink('tab=pricing&lesson=2', 'b')).toBe('/architecture?tab=evolution&model=b')
+    expect(evolutionReturnLink('not a query', 'b')).toBe('/architecture?tab=evolution&model=b')
   })
 
   it('builds attention-lab links with an explicit mechanism, a non-trivial frame and a source, and never a model param', () => {

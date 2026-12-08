@@ -1,5 +1,6 @@
 /* Attention tab: Guide | Lab switch and the Guided lesson. Prefix: arch-attn-. Imported only by the lazy tab.
-   The Lab keeps its own stylesheet (lab/lab.css). Light theme only.
+   The Lab keeps its own stylesheet (lab/lab.css); chapters 2 and 3 of the lesson add lesson2.css / lesson3.css
+   with their own lazy chunks, and the pieces both of them use are at the end of this file. Light theme only.
    Nothing here depends on motion: every state change is instant, and the few decorative transitions sit inside
    prefers-reduced-motion: no-preference at the end of the file.
    Every text size is 12px or larger and every control is at least 40px tall, on every breakpoint. */
@@ -257,7 +258,8 @@
 /* ── Step rail ──────────────────────────────────────────────────────────────────────────────────────────── */
 .arch-attn-rail ol {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* One column per step of the current chapter (7, 5 or 8). */
+  grid-template-columns: repeat(var(--attn-rail-count, 7), minmax(0, 1fr));
   gap: 6px;
 }
 .arch-attn-rail-step {
@@ -901,9 +903,17 @@
 .arch-attn-choice:hover {
   border-color: #c9b9a0;
 }
-.arch-attn-button:disabled {
+.arch-attn-button:disabled,
+.arch-attn-button[aria-disabled='true'] {
   color: #8b867b;
   background: var(--attn-panel-2);
+}
+/* A stepper at the end of its range: still focusable (so focus is never dropped to <body>), visibly inert. */
+.arch-attn-button[aria-disabled='true'] {
+  cursor: default;
+}
+.arch-attn-button[aria-disabled='true']:hover {
+  border-color: var(--attn-line);
 }
 .arch-attn-button.is-primary:not(:disabled) {
   border-color: var(--attn-accent);
@@ -1149,8 +1159,9 @@
   padding: 0 2px;
   border-bottom: 2px solid transparent;
   border-radius: 4px 4px 0 0;
-  /* Dimmed by default: still readable, clearly quieter than the lit terms. */
-  color: #7a7468;
+  /* Dimmed by default: still readable (5.2:1 on the strip), clearly quieter than the lit terms, which are bold,
+     tinted and underlined. */
+  color: #6b665b;
 }
 .arch-attn-sym.is-upright {
   font-style: normal;
@@ -1278,6 +1289,9 @@
     grid-template-areas: none;
     display: flex;
     flex-direction: column;
+    /* Stretch, not `start`: a block sized to its content would grow as wide as a table that is meant to scroll
+       inside its own box (the storage table of chapter 3), and push the page sideways on a phone. */
+    align-items: stretch;
   }
   /* One column: explanation, picture, Prev / Next, formula. */
   .arch-attn-main,
@@ -1465,5 +1479,170 @@
   }
   .arch-attn-sym {
     transition: color 0.15s ease, background-color 0.15s ease;
+  }
+}
+
+/* ── Chapters 2 and 3: the chapter switcher and the pieces both chapters share ──────────────────────────── */
+.arch-attn-chapters ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.arch-attn-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  height: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--attn-line);
+  border-radius: 12px;
+  background: #fffefa;
+  color: var(--attn-fg);
+  text-align: left;
+}
+.arch-attn-chapter small {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--attn-dim);
+}
+.arch-attn-chapter b {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.arch-attn-chapter span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--attn-dim);
+}
+.arch-attn-chapter:hover {
+  border-color: #c9b9a0;
+}
+.arch-attn-chapter[aria-current='true'] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-chapter[aria-current='true'] small {
+  color: var(--attn-accent);
+}
+.arch-attn-chapter[aria-current='true'] small::before {
+  content: '● ';
+}
+.arch-attn-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.arch-attn-tag {
+  display: inline-block;
+  padding: 1px 9px;
+  border: 1px solid #d9c9b0;
+  border-radius: 999px;
+  background: var(--attn-panel-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: #5c4d38;
+}
+.arch-attn-tag[data-kind='recomputed'] {
+  border-color: #b9d8c0;
+  background: #f3f9f4;
+  color: var(--attn-o);
+}
+.arch-attn-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+.arch-attn-control {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.arch-attn-control strong {
+  font-size: 15px;
+  color: var(--attn-accent);
+}
+.arch-attn-control em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--attn-dim);
+}
+.arch-attn-control input[type='range'] {
+  width: 100%;
+  min-height: 40px;
+  accent-color: var(--attn-accent);
+}
+.arch-attn-control select {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--attn-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--attn-fg);
+  font-size: 14px;
+}
+.arch-attn-matrix.is-wide {
+  width: 100%;
+}
+.arch-attn-matrix.is-wide th,
+.arch-attn-matrix.is-wide td {
+  white-space: normal;
+}
+.arch-attn-matrix [data-current] {
+  box-shadow: inset 0 0 0 2px var(--attn-accent);
+  font-weight: 700;
+  color: var(--attn-fg);
+}
+.arch-attn-cell.is-need {
+  background: color-mix(in srgb, var(--attn-role) 20%, #fff);
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 700;
+  color: var(--attn-role);
+}
+.arch-attn-cell.is-idle {
+  border-style: dashed;
+  border-color: #ddd6c8;
+  color: var(--attn-dim);
+}
+.arch-attn-cell.is-dropped {
+  border: 1px dashed #8b867b;
+  background: #f4f1ea;
+  color: #4d4a43;
+  font-weight: 700;
+}
+@media (max-width: 1100px) {
+  .arch-attn-rail ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  /* Three chapters side by side: the number and the Chinese title; the English title is in the heading below. */
+  .arch-attn-chapters ol {
+    gap: 6px;
+  }
+  .arch-attn-chapter {
+    padding: 6px 8px;
+  }
+  .arch-attn-chapter b {
+    display: none;
+  }
+  .arch-attn-cell.is-need {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-attn-chapter {
+    transition: border-color 0.12s ease, background-color 0.12s ease;
   }
 }

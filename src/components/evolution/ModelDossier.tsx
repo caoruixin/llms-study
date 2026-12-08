@@ -95,7 +95,7 @@ export default function ModelDossier({ model, compareIds, onToggleCompare, onSel
           )}
           {model.mechanisms.length > 0 && (
             <span>
-              Try it in the Attention lab · <MechanismChips model={model} />
+              Attention mechanisms · 注意力机制 <MechanismChips model={model} lab />
             </span>
           )}
         </p>

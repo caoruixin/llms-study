@@ -140,16 +140,185 @@ describe('Guided lesson navigation', () => {
     await click('attn-next')
     expect(search).toBe('?tab=attention&lesson=1&step=2')
     expect($('attn-progress')!.textContent).toBe('Step 2 of 7')
-    expect($('attn-live')!.textContent).toBe('Step 2 of 7: Three roles: Q, K, V')
+    // Every announcement names the chapter, chapter 1 included: moving back from chapter 2 must say so.
+    expect($('attn-live')!.textContent).toBe('Chapter 1, Step 2 of 7: Three roles: Q, K, V')
     expect(document.activeElement).toBe($('attn-step-title'))
     const rail = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-testid="attn-rail-step"]'))
     expect(rail).toHaveLength(7)
     expect(rail.filter(button => button.getAttribute('aria-current') === 'step').map(button => button.dataset.step)).toEqual(['2'])
     await act(async () => { rail[6].click() })
     expect(step()).toBe('7')
-    expect($<HTMLButtonElement>('attn-next')!.disabled).toBe(true)
+    // The last step of chapter 1 is no longer a dead end: Next leads on into chapter 2.
+    expect($<HTMLButtonElement>('attn-next')!.disabled).toBe(false)
+    expect($('attn-next')!.getAttribute('data-chapter')).toBe('2')
     await click('attn-prev')
     expect(search).toBe('?tab=attention&lesson=1&step=6')
+  })
+
+  it('crosses chapter boundaries with Next / Prev and the arrow keys, and stops at the two ends of the lesson', async () => {
+    const chapter = () => $('attn-guide')?.getAttribute('data-lesson')
+    const loaded = async () => { await act(async () => { await vi.dynamicImportSettled() }) }
+    await render('tab=attention&lesson=1&step=7&q=3')
+    await click('attn-next')
+    expect(search).toBe('?tab=attention&lesson=2&step=1&q=3')
+    expect([chapter(), step()]).toEqual(['2', '1'])
+    expect($('attn-live')!.textContent).toBe('Chapter 2, Step 1 of 5: Generation is one token at a time')
+    expect(document.activeElement).toBe($('attn-step-title'))
+    expect(container!.querySelectorAll('[data-testid="attn-rail-step"]')).toHaveLength(5)
+    // Chapter 2 is a lazy chunk: its figure arrives after the frame.
+    await loaded()
+    expect($('attn-gen-summary')!.getAttribute('data-needed')).toBe('3')
+    expect($<HTMLButtonElement>('attn-prev')!.disabled).toBe(false)
+    expect($('attn-prev')!.getAttribute('data-chapter')).toBe('1')
+    await press('ArrowLeft')
+    expect(search).toBe('?tab=attention&lesson=1&step=7&q=3')
+    expect($('attn-live')!.textContent).toBe('Chapter 1, Step 7 of 7: Four heads, then Concat → Wᴼ')
+    await press('ArrowRight')
+    expect([chapter(), step()]).toEqual(['2', '1'])
+    // The last step of the last chapter is the end: Next is disabled and → does nothing.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=3&step=8') })
+    await loaded()
+    expect([chapter(), step()]).toEqual(['3', '8'])
+    expect($<HTMLButtonElement>('attn-next')!.disabled).toBe(true)
+    await press('ArrowRight')
+    expect(search).toBe('?tab=attention&lesson=3&step=8')
+    await click('attn-prev')
+    expect(search).toBe('?tab=attention&lesson=3&step=7')
+  })
+
+  it('switches chapters, keeps the query token, and gives a family step its own mechanism and number params', async () => {
+    const chapters = () => Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-testid="attn-chapter"]'))
+    const loaded = async () => { await act(async () => { await vi.dynamicImportSettled() }) }
+    await render('tab=attention&lesson=1&step=4&q=2')
+    expect(chapters().map(button => [button.dataset.chapter, button.getAttribute('aria-current')])).toEqual([['1', 'true'], ['2', null], ['3', null]])
+    await act(async () => { chapters()[2].click() })
+    expect(search).toBe('?tab=attention&lesson=3&step=1&q=2')
+    expect(chapters().map(button => button.getAttribute('aria-current'))).toEqual([null, null, 'true'])
+    expect(container!.querySelectorAll('[data-testid="attn-rail-step"]')).toHaveLength(8)
+    expect($('attn-chapter-title')!.textContent).toContain('How attention evolved')
+    // A family step: the window family, with its default window; the slider writes `n`.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=3&step=4&from=deepseek-v4-pro') })
+    await loaded()
+    expect($('attn-guide')!.getAttribute('data-mechanism')).toBe('swa')
+    expect($('attn-guide')!.getAttribute('data-number')).toBe('3')
+    expect($('attn-window-summary')!.getAttribute('data-peak-lost')).toBe('true')
+    expect($('attn-back-model')!.getAttribute('data-model-id')).toBe('deepseek-v4-pro')
+    // With only `from`, Back opens that model's dossier.
+    expect($('attn-back-model')!.getAttribute('href')).toBe('/architecture?tab=evolution&model=deepseek-v4-pro')
+    // The share family: choosing MQA writes `m`; `from` is kept; leaving the step drops `m`.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=3&step=2&from=deepseek-v4-pro') })
+    await loaded()
+    await act(async () => { container!.querySelector<HTMLButtonElement>('[data-testid="attn-mechanism"][data-mechanism="mqa"]')!.click() })
+    expect(search).toBe('?tab=attention&lesson=3&step=2&m=mqa&from=deepseek-v4-pro')
+    expect($('attn-share-summary')!.getAttribute('data-stored')).toBe('8')
+    await click('attn-next')
+    expect(search).toBe('?tab=attention&lesson=3&step=3&from=deepseek-v4-pro')
+    // A URL with another family's mechanism is rewritten to what the page shows.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=3&step=7&m=gqa&n=4') })
+    await loaded()
+    expect(search).toBe('?tab=attention&lesson=3&step=7')
+    expect($('attn-guide')!.getAttribute('data-mechanism')).toBe('gdn')
+    // Chapters 2 and 3 never mount a canvas.
+    expect(container!.querySelector('canvas')).toBeNull()
+  })
+
+  it('"Back to <model>" returns to the evolution state the link carried, and keeps it through moves inside the lesson', async () => {
+    const loaded = async () => { await act(async () => { await vi.dynamicImportSettled() }) }
+    const back = 'model=deepseek-v3&models=deepseek-v3%2Cglm-45&evo=map&beat=kv-compress'
+    const origin = `/architecture?tab=evolution&${back}`
+    await render(`tab=attention&lesson=3&step=3&m=mla&from=deepseek-v3&back=${encodeURIComponent(back)}`)
+    await loaded()
+    expect($('attn-back-model')!.textContent).toContain('Back to DeepSeek-V3')
+    expect($('attn-back-model')!.getAttribute('href')).toBe(origin)
+    // Next, a Try it on the next step, and a link inside a figure all keep `from` and `back`.
+    await click('attn-next')
+    await loaded()
+    expect(new URLSearchParams(search).get('back')).toBe(back)
+    expect($('attn-back-model')!.getAttribute('href')).toBe(origin)
+    await act(async () => { container!.querySelector<HTMLInputElement>('[data-testid="attn-window-size"]')!.focus() })
+    await act(async () => { navigate!(`/architecture?tab=attention&lesson=3&step=1&from=deepseek-v3&back=${encodeURIComponent(back)}`) })
+    await loaded()
+    const card = container!.querySelector('[data-testid="attn-family-card"][data-family="latent"]')!
+    expect(new URLSearchParams(card.getAttribute('href')!.split('?')[1]).get('back')).toBe(back)
+    // The Lab link carries it as well, so coming back from the Lab still knows the way.
+    await act(async () => { navigate!(`/architecture?tab=attention&lesson=3&step=3&from=deepseek-v3&back=${encodeURIComponent(back)}`) })
+    await loaded()
+    expect(new URLSearchParams($('attn-open-lab')!.getAttribute('href')!.split('?')[1]).get('back')).toBe(back)
+    // Nothing but evolution params comes back out of `back`.
+    await act(async () => { navigate!(`/architecture?tab=attention&lesson=3&step=3&from=deepseek-v3&back=${encodeURIComponent('model=deepseek-v3&tab=pricing&mechanism=kda')}`) })
+    await loaded()
+    expect($('attn-back-model')!.getAttribute('href')).toBe('/architecture?tab=evolution&model=deepseek-v3')
+  })
+
+  it('a stepper that reaches the end of its range keeps the focus, and does nothing more', async () => {
+    const loaded = async () => { await act(async () => { await vi.dynamicImportSettled() }) }
+    const pressButton = async (testId: string) => { const button = $<HTMLButtonElement>(testId)!; button.focus(); await act(async () => { button.click() }) }
+    const settled = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) }) }
+    // Chapter 2, step 1: Earlier from t2 reaches t1.
+    await render('tab=attention&lesson=2&step=1&q=2')
+    await loaded()
+    await pressButton('attn-gen-earlier')
+    await settled()
+    expect(search).toBe('?tab=attention&lesson=2&step=1&q=1')
+    const earlier = $<HTMLButtonElement>('attn-gen-earlier')!
+    expect(earlier.disabled).toBe(false)
+    expect(earlier.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(earlier)
+    // Pressing it again changes nothing — not the token, not the lesson step.
+    await pressButton('attn-gen-earlier')
+    await settled()
+    expect(search).toBe('?tab=attention&lesson=2&step=1&q=1')
+    expect(document.activeElement).toBe(earlier)
+    expect($('attn-gen-later')!.getAttribute('aria-disabled')).toBeNull()
+    // Chapter 2, step 3: the prompt length, both ends.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=2&step=3&n=2') })
+    await loaded()
+    await pressButton('attn-prefill-shorter')
+    await settled()
+    expect(search).toBe('?tab=attention&lesson=2&step=3&n=1')
+    expect(document.activeElement).toBe($('attn-prefill-shorter'))
+    expect($('attn-prefill-shorter')!.getAttribute('aria-disabled')).toBe('true')
+    await pressButton('attn-prefill-shorter')
+    await settled()
+    expect(search).toBe('?tab=attention&lesson=2&step=3&n=1')
+    // Chapter 1's mask step uses the same stepper.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=1&step=4&q=5') })
+    await settle()
+    await pressButton('attn-mask-later')
+    await settled()
+    expect(search).toBe('?tab=attention&lesson=1&step=4&q=6')
+    expect($<HTMLButtonElement>('attn-mask-later')!.disabled).toBe(false)
+    expect($('attn-mask-later')!.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe($('attn-mask-later'))
+  })
+
+  it('applies every step of a burst: three quick presses move the stepper three positions, a slider keeps every value', async () => {
+    const loaded = async () => { await act(async () => { await vi.dynamicImportSettled() }) }
+    await render('tab=attention&lesson=2&step=1&q=1')
+    await loaded()
+    // Three presses in quick succession, each handled before the URL has caught up with the one before.
+    await act(async () => { const later = $<HTMLButtonElement>('attn-gen-later')!; later.click() })
+    await act(async () => { $<HTMLButtonElement>('attn-gen-later')!.click() })
+    await act(async () => { $<HTMLButtonElement>('attn-gen-later')!.click() })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)) })
+    expect(search).toBe('?tab=attention&lesson=2&step=1&q=4')
+    expect($('attn-gen-summary')!.getAttribute('data-needed')).toBe('4')
+    // The window slider shows the value the hand set, at once, and the picture follows it.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=3&step=4') })
+    await loaded()
+    const slider = $<HTMLInputElement>('attn-window-size')!
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    for (const value of ['4', '5', '6']) await act(async () => { setValue.call(slider, value); slider.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect($('attn-window-value')!.textContent).toBe('6')
+    expect($('attn-window-summary')!.getAttribute('data-window')).toBe('6')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)) })
+    expect(search).toBe('?tab=attention&lesson=3&step=4&n=6')
+    expect($('attn-window-value')!.textContent).toBe('6')
+    // A value that arrives from outside (a link, Back) still wins once the hand is off the control.
+    await act(async () => { navigate!('/architecture?tab=attention&lesson=3&step=4&n=2') })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)) })
+    expect($('attn-window-value')!.textContent).toBe('2')
+    expect($('attn-window-summary')!.getAttribute('data-window')).toBe('2')
   })
 
   it('moves with ← / → from the page, and leaves the keys to controls that own them', async () => {

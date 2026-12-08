@@ -17,6 +17,7 @@ npm run dev -- --host 127.0.0.1
 - 故事线第 4 步：`/#/architecture?tab=evolution&beat=sparse-read`
 - 目录列表并筛选：`/#/architecture?tab=evolution&evo=list&vendor=qwen&feature=gdn`
 - Attention 导览（默认落地）：`/#/architecture?tab=attention`；指定步骤：`/#/architecture?tab=attention&lesson=1&step=5&q=5`
+- 导览第 2 章（为什么需要 KV Cache）：`/#/architecture?tab=attention&lesson=2&step=3&n=2`；第 3 章某一族并选中机制：`/#/architecture?tab=attention&lesson=3&step=5&m=msa&n=4&from=minimax-m3`
 - Attention 实验室（默认状态）：`/#/architecture?tab=attention&mode=lab`
 - Head Sharing / Latent KV：`/#/architecture?tab=attention&mechanism=gqa&compare=mla&trace=2&frame=45`
 - Recurrent State：`/#/architecture?tab=attention&mechanism=gdn&compare=kda&trace=2&frame=46`
@@ -24,7 +25,7 @@ npm run dev -- --host 127.0.0.1
 - 3D 场景（可选，按需加载 three.js）：追加 `&view=3d`；`&view=2d` 仍被接受，等同于默认的 2D 图解
 - 从模型卡进入机制：`/#/architecture?tab=attention&mechanism=csa2&from=deepseek-v41-flash`
 
-`tab`、演进页的 `model` / `models` / `evo` / `cmp` / `beat` / `vendor` / `feature`，以及 Attention 页的 `mode`、导览的 `lesson` / `step` / `q` / `h`、实验室的 `mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view` 和 `from` 写入 hash 路由的 query，刷新和复制链接可恢复。Attention 页显示导览还是实验室，见下文「Attention 页：Guide | Lab」。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态（包括演进页的视图与故事节拍）。机制链接带 `from=<modelId>`（仅表示来源），不把 `model` 带进 Attention tab。
+`tab`、演进页的 `model` / `models` / `evo` / `cmp` / `beat` / `vendor` / `feature`，以及 Attention 页的 `mode`、导览的 `lesson` / `step` / `q` / `h` / `m` / `n`、实验室的 `mechanism`、`compare`、`trace`、`frame`、`head`、`head2`、`view`，以及两种模式都保留的来源参数 `from` / `back` 写入 hash 路由的 query，刷新和复制链接可恢复。Attention 页显示导览还是实验室，见下文「Attention 页：Guide | Lab」。每个 tab 只拥有自己的参数（`src/lib/architectureUrl.ts` 的 `TAB_PARAMS`）；切换 tab 时丢弃目标 tab 不拥有的参数，并从页面内的 per-tab 记忆恢复该 tab 上一次的状态（包括演进页的视图与故事节拍）。机制链接带 `from=<modelId>`（仅表示来源），不把 `model` 带进 Attention tab；演进页的机制标签与故事节拍的主链接现在进入导览第 3 章对应的一族（见下文「第 3 章」与「进入一族的链接」）。
 
 演进页的参数（`readEvolutionState` / `evolutionParams` / `evolutionLink`，未知 id 一律忽略）：
 
@@ -49,7 +50,7 @@ npm run dev -- --host 127.0.0.1
 | `src/data/architectureVendors.ts` | `VENDORS`（展示名、中文名、官方 HF 组织、展示顺序）与 `FAMILIES`（family → vendor）；厂商由 family 派生，条目不手写厂商名 |
 | `src/data/architectureRevisions.ts` | 官方仓库 revision、核验日期及权重分片存在性 |
 | `scripts/architecture-revisions.mjs` | 只读脚本：查询 HF API，打印仓库是否存在、sha、lastModified、licence tag、gated、顶层文件与提交历史 |
-| `src/lib/architectureUrl.ts` | 各 tab 拥有的 query 参数（`TAB_PARAMS`）与切换 tab 时的参数裁剪 / 恢复（`paramsForTab`） |
+| `src/lib/architectureUrl.ts` | 各 tab 拥有的 query 参数（`TAB_PARAMS`）与切换 tab 时的参数裁剪 / 恢复（`paramsForTab`）；演进页状态的读写；`evolutionReturn` / `evolutionReturnLink`（离开演进页的链接带走当时的状态，“Back to <模型>” 据此原样返回） |
 | `src/data/architectureTerms.ts` | 全站共用的英文术语与中文解释（`TERMS`）、术语的一句大白话（`TERM_PLAIN`）、基础概念（`CONCEPTS`，独立的 `ConceptId`，不进入 feature 筛选） |
 | `src/data/architectureStories.ts` | 给学习者看的那一层：每个模型的 `MODEL_STORIES`（what / why / caveat / headline）、`MODEL_MAP_META`（`mapLabel`、`predecessorKind`）、`AXIS_DELTAS`（对术语集合差异的人工覆盖）；由 `architectureModels.ts` 并入条目 |
 | `src/data/evolutionStoryline.ts` | 七个故事节拍 `STORY_BEATS` |
@@ -60,9 +61,13 @@ npm run dev -- --host 127.0.0.1
 | `src/components/architecture/Term.tsx` | `Term` / `Concept`（带虚线下划线的按钮 + 弹出解释，portal 到 `<body>` 或所在的 `<dialog>`）、纯文本的 `TermLabel`、`Glossary`（先基础概念，后架构机制） |
 | `src/lib/attention/routeState.ts` | Attention 页显示导览还是实验室（`resolveAttentionRoute`）、切换时的参数裁剪（`switchMode`）、链接构造（`labHref` / `guideHref`）。不 import 实验室引擎；用到的三个常量由测试与 `engine.ts` 对齐 |
 | `src/lib/attention/lesson.ts` | 导览的数值：`LESSON_FIXTURE`、`buildLesson`（每个 Head、每个提问位置的 q / 完整打分行 / 缩放 / 掩码 / 权重 / 输出，以及 Concat 与 Wᴼ）、`dotTerms` / `projectTerms`、显示格式 |
-| `src/lib/attention/lessonSteps.ts` · `shortcuts.ts` | 导览的步骤模型（`LESSON_CHAPTERS`、`clampLessonState`、`nextLessonStep`、URL 读写）；快捷键的判定（`resolveShortcut`：导览的 ← / →，以及带 `mode: 'lab'` 上下文的实验室键位） |
-| `src/data/attentionLesson.ts` | 导览的全部文案（英文标题 + 中文说明）；首次出现的基础概念标记为 `Concept` |
-| `src/components/architecture/attention/*` | `AttentionTab`（Guide \| Lab 开关，实验室仍按需加载）、`GuidedLesson`、`lessonFigures`（七步的图与 Try it）、`LessonFormula`（公式条）、`attention.css`（前缀 `arch-attn-`） |
+| `src/lib/attention/lessonSteps.ts` · `shortcuts.ts` | 导览的步骤模型：三章的 `LESSON_CHAPTERS`（每步的公式焦点、实验室阶段、是否用到提问词 `usesQuery`、自己的数字 `number`、可选机制 `mechanisms`）、`clampLessonState`、跨章的 `nextLessonStep` / `atStep`、URL 读写与 `lessonPath`；快捷键的判定（`resolveShortcut`：导览的 ← / →，以及带 `mode: 'lab'` 上下文的实验室键位） |
+| `src/lib/attention/families.ts` | 第 3 章的六族：`LESSON_FAMILIES`（13 种机制各属且只属一族，与实验室的 `CAPTION_FAMILY` 一一对应）、`familyOf` / `familyStep` / `familyHref`（进入某机制所在那一族的导览链接）、`explainTarget`（故事节拍讲解哪种机制）、`FAMILY_LAB_STAGE` / `familyLabFrame`（每种机制的 “Open in the Lab” 落在哪一帧）、`FAMILY_BASES` / `familyTableRows`（稀疏机制各自建在哪种缓存上：DSA → MLA，QSA / MSA → GQA；族内存储表因此把底座排在它前面）。不 import 实验室引擎：演进页和速查表也用它生成链接 |
+| `src/lib/attention/cacheCost.ts` | 第 2 章的计数：`projectionCounts`（不缓存 1+2+…+n、缓存 n）、`kvCellState`、`kvElementsPerToken` / `kvCacheBytes`、示例配置 `EXAMPLE_CACHE_CONFIG`。测试把它与实验室的 `memoryLedger`（MHA / GQA / MQA）逐项核对 |
+| `src/lib/attention/lessonVariants.ts` | 第 3 章在课程句子上的三种重算：`sharedKvLesson`（共用 K/V）、`windowKeep` + `restrictedRow`（滑动窗口）、`topKKeep` + `restrictedRow`（Top-k）；以及只画结构用的 `blockLayout` / `chunked` / `summaryLayout` 与实验室的块大小 `LAB_BLOCKS` |
+| `src/lib/attention/familyStats.ts` · `familyModels.ts` | 「存多少、读多少」表：`allMechanismStats()` 从实验室引擎读出 13 种机制在最后一个 token 的存储、每 token 增长、每步读取（不手写任何数字），`sortStats`、`decayOf`；`modelsUsing` 从目录的 `mechanisms` 派生「哪些模型在用」。`familyStats` import 引擎，只随第 3 章的 lazy chunk 加载 |
+| `src/data/attentionLesson.ts` · `attentionLesson2.ts` · `attentionFamilies.ts` | 导览的全部文案（英文标题 + 中文说明）。`attentionLesson.ts`：第 1 章全部、三章的标题与第 2、3 章每一步的标题（首屏需要）；`attentionLesson2.ts`：第 2 章正文与成本式的各项 `COST_LEVERS`；`attentionFamilies.ts`：第 3 章每一族的 Same / Changes / Saves / Costs、每种机制的一句话。后两个随各自章节的 lazy chunk 加载 |
+| `src/components/architecture/attention/*` | `AttentionTab`（Guide \| Lab 开关，实验室仍按需加载）、`GuidedLesson`（课程外框：章节切换、步骤条、Prev / Next、把一步的三块内容摆好）、`lessonFigures`（第 1 章七步的图与 Try it，以及各章共用的表格 / token 表头 / Try it）、`lessonFigures2` / `lessonFigures3`（第 2、3 章，各是一个 lazy chunk，带 `lesson2.css` / `lesson3.css`）、`LessonFormula`（公式条）、`attention.css`（前缀 `arch-attn-`） |
 | `src/lib/attention/engine.ts` | 确定性的投影、选择、Softmax、输出、缓存记账和 State 轨迹 |
 | `src/lib/attention/sceneGraph.ts` | 将本阶段轨迹转换为带对象 ID 的语义节点和有效路径，不重新计算 Attention。节点另带给 2D 布局用的语义提示，全部是新字段（`role`、`kvGroup`、token 列 `cols`、`layer`、`parts`）；原有字段（包括只在缓存条目上有值的 `group`）与改版前逐帧相同，帧带 `mechanism` / `variant` / `heads`（每个 Head 的条目、是否选中、score、weight）；都是从轨迹照抄，3D 的 `position` 不受影响 |
 | `src/lib/attention/layout2d.ts` | 2D 图解的纯布局：`layoutScene(frame, { width, focus }) → { nodes, edges, bands, headers, regions, … }`，三种变体（attention / recurrent / structural），按 CSS 像素 1:1。文字宽度用 `estimateWidth` 估算（CJK≈1em、Latin≈0.55em），所以「标签不溢出」能在单元测试里证明 |
@@ -80,7 +85,7 @@ npm run dev -- --host 127.0.0.1
 | `…/lab/SceneDiagram2D.tsx` · `Legend.tsx` · `labColors.ts` | 默认渲染器：按 `layoutScene` 画出的 SVG（不缩放、不依赖动画）；图例与颜色语义 |
 | `…/lab/StepExplainer.tsx` · `LabFormula.tsx` | 「This step · 这一步」：本机制本阶段的说明、公式条、当前 Head 的 score / weight 行、三个读取统计 |
 | `…/lab/DeepDive.tsx` · `WeightsTable.tsx` · `MatrixView.tsx` · `MemoryLedgerView.tsx` | 「Go deeper · 深入」：内存账本、张量检查器、操作路径、稀疏索引、全 Head 权重表、中间张量、输出合并、存储对象、公式与固定矩阵、理论对齐、阅读须知（全部默认收起） |
-| `…/lab/GrowthChart.tsx` | State growth：自带控件与状态，可单独嵌入（后续的课程章节会复用） |
+| `…/lab/GrowthChart.tsx` | State growth：自带控件与状态，可单独嵌入。导览第 2 章没有嵌它（它的样式在只随实验室加载的 `lab.css` 里），而是用同一套记账的纯函数：`cacheCost.ts` 与 `memoryLedger` 由测试逐项核对 |
 | `…/lab/Scene3D.tsx` · `src/components/architecture/TraceScene.tsx` | 可选的 3D 场景（`view=3d`）：three.js、OrbitControls、raycast 选择和资源释放；`animate={false}` 时为静态画面 |
 | `src/data/attention.ts` | 13 种机制的速查表与实验室入口 |
 
@@ -96,7 +101,7 @@ Three.js 只在读者选择 3D 场景（`view=3d`）时加载，默认不请求�
 
 Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 开关切换：
 
-- **Guide**（默认）：面向学习者的分步课。第 1 章 “How one head computes attention · 一个 Head 怎么算” 共七步：① Tokens become vectors ② Three roles: Q, K, V ③ Score = Q · K ④ Causal mask ⑤ ÷√d, then softmax → weights ⑥ Weighted sum of V → output ⑦ Four heads, then Concat → Wᴼ。每一步是同样的四块：图（由课程数值生成）、一段中文说明、公式条（整条 `Attention(Q,K,V) = softmax(QKᵀ/√d + mask) · V`，本步的项点亮、其余变淡，外加本步的张量形状与真实模型的尺度）、一个 “Try it · 试一试”。每一步标出它对应实验室的哪个阶段。不自动播放；不使用 WebGL、KaTeX 或 framer-motion；Reduce Motion 下所有状态变化都是即时的。
+- **Guide**（默认）：面向学习者的分步课，共三章：第 1 章讲一个 Head 怎么算（7 步），第 2 章讲为什么需要 KV Cache、它有多大（5 步），第 3 章把 13 种机制按「解决什么问题」分成六族（概览 + 六族 + 回顾，8 步）。顶部是章节切换（Chapter 1 · 2 · 3，当前章 `aria-current`），步骤条显示当前章的步骤；一章最后一步的 Next 进入下一章第一步，一章第一步的 Prev 回到上一章最后一步。第 2、3 章各是一个 lazy chunk，第 1 章的首屏不带它们。第 1 章 “How one head computes attention · 一个 Head 怎么算” 共七步：① Tokens become vectors ② Three roles: Q, K, V ③ Score = Q · K ④ Causal mask ⑤ ÷√d, then softmax → weights ⑥ Weighted sum of V → output ⑦ Four heads, then Concat → Wᴼ。每一步是同样的四块：图（由课程数值生成）、一段中文说明、公式条（整条 `Attention(Q,K,V) = softmax(QKᵀ/√d + mask) · V`，本步的项点亮、其余变淡，外加本步的张量形状与真实模型的尺度）、一个 “Try it · 试一试”。每一步标出它对应实验室的哪个阶段。不自动播放；不使用 WebGL、KaTeX 或 framer-motion；Reduce Motion 下所有状态变化都是即时的。
 - **Lab**：Trace v2 实验室，13 种机制的同一套计算。导览模式下不请求实验室的 chunk；three.js 只在实验室里选择 3D 场景时才请求。详见下文「实验室：2D 图解、说明、播放」。
 
 ### 路由（`src/lib/attention/routeState.ts`）
@@ -110,7 +115,7 @@ Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 
 | 3 | 有 `mechanism` / `compare` / `head` / `head2` / `view` 之一，或 `frame` 按实验室的读法大于 0（Trace v2 为 1–47；不带 `trace=2` 的旧链接为 1–39） | Lab |
 | 4 | 其余 | Guide |
 
-所以 `?tab=attention` 和 `?tab=attention&trace=2&frame=0`（实验室为自己的默认状态写回的 URL，旧书签）进入导览；Guide 出现之前的所有深链接仍然打开实验室并保持原状态，包括本文档「本地验收」里的每一条、演进页的机制标签与故事节拍链接（`mechanism=X&from=…`）、`trace=2&frame=17`、不带 `trace` 的旧链接、`view=2d`、`head=`。
+所以 `?tab=attention` 和 `?tab=attention&trace=2&frame=0`（实验室为自己的默认状态写回的 URL，旧书签）进入导览；Guide 出现之前的所有深链接仍然打开实验室并保持原状态，包括本文档「本地验收」里的每一条带 `mechanism` 的链接、演进页旧的机制标签与故事节拍链接（`mechanism=X&from=…`，现在是档案里的次要 “Lab ↗” 链接）、`trace=2&frame=17`、不带 `trace` 的旧链接、`view=2d`、`head=`。
 
 | URL | 模式 |
 | --- | --- |
@@ -124,12 +129,18 @@ Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 
 | `tab=attention&trace=2&frame=17` · `tab=attention&frame=37` | Lab |
 | `tab=attention&view=2d` · `tab=attention&head=3` | Lab |
 | `tab=attention&mode=guide&mechanism=kda` | Guide（`mode` 优先） |
+| `tab=attention&lesson=2&step=3&n=2` | Guide，第 2 章第 3 步，提示词长度 2 |
+| `tab=attention&lesson=3&step=6&m=csa2&from=deepseek-v41-flash` | Guide，第 3 章「压缩并共享历史」一族，选中 CSA2，并显示 “← Back to DeepSeek-V4.1-Flash” |
+| `tab=attention&lesson=3&step=7&m=kda&mechanism=mla&frame=45` | Guide（`lesson` 优先；实验室的 `mechanism` 等参数被去掉） |
 
 - **实验室里的 URL 总带 `mode=lab`。** 实验室挂载约 400 ms 后会自己写回 `trace=2&frame=N`；回到第 0 帧或关掉 2D 视图后，URL 里就不再有任何「只属于实验室」的参数，按规则 4 会被当成导览。因此经开关进入实验室时写 `mode=lab`，从旧链接进入时由 `AttentionTab` 用 replace 补上 `mode=lab`（状态不变，只多一个参数）。
 - **切换模式会去掉另一种模式的参数**（`switchMode`）：导览的 URL 里没有 `trace` / `frame`，实验室的 URL 里没有 `lesson` / `step`；`from` 保留。页面内记住两种模式各自的上一次状态，来回切换时恢复。
 - **历史记录**：模式内的更新用 replace；切换模式 push 一条，所以浏览器 Back 回到刚才的课程步骤。下方「机制速查」表格的 Open lab（`openMechanism`）写 `mode=lab&mechanism=<id>`。
-- 导览参数：`lesson`（章，从 1 起；目前只有第 1 章）、`step`（从 1 起）、`q`（提问词，1–6，对应界面上的 t1–t6，默认 5 即「它」）、`h`（Head，0–3，对应 H0–H3，只在第 7 步使用，默认 0）。`q` / `h` 为默认值时不写入 URL。非法或越界的值被夹到最近的合法值，并把 URL 改写成页面实际显示的状态。
-- 应用内进入实验室的新链接用 `labHref(id?, { frame, compare, from, … })`（带 `mode=lab`）；`attentionLabLink` 保持原样（不带 `mode`，靠 `mechanism` 进入实验室）。
+- 导览参数：`lesson`（章，1–3；不存在的章回到第 1 章）、`step`（从 1 起，越界夹到该章的首 / 末步）、`q`（提问词，1–6，对应界面上的 t1–t6，默认 5 即「它」）、`h`（Head，0–3，对应 H0–H3，只在第 1 章第 7 步使用，默认 0）、`m`（第 3 章某一族里选中的机制，只在那一族的步骤上有意义）、`n`（这一步自己的数字：第 2 章第 3 步的提示词长度 1–5、默认 4；第 3 章窗口一族的窗口大小 1–6、默认 3；稀疏一族的 Top-k 1–6、默认 2）。`q` / `h` / `m` / `n` 为默认值时不写入 URL。非法或越界的值被夹到最近的合法值；不属于这一步的 `m` / `n`（别的族的机制、没有数字的步骤上的 `n`）被丢掉，并把 URL 改写成页面实际显示的状态。换步时 `q` / `h` 跟着走，`m` / `n` 从新一步的默认值开始。
+- `from` 与 `back` 是来源信息，不属于任何一种模式（切换 Guide / Lab、课程内换步都保留）：`from` 是链接所属的目录模型 id；`back` 是点下链接那一刻演进页自己的参数（`evolutionReturn(params)`，如 `model=…&models=…&evo=list&beat=…`，整体作为一个参数值编码）。族的步骤据此生成 “← Back to <模型>”。因为都在 URL 里，刷新后仍然有效。
+- `m` 故意不是实验室的 `mechanism`：`mechanism` 是「这是一条实验室链接」的标记，导览的 URL 里不能有它（有的话 `lesson` 仍然优先，随后被去掉）。
+- 步骤没有用到提问词时（第 2 章第 3–5 步、第 3 章回顾），图里不出现 token 选择器，句子条也不标出提问词；`q` 仍留在 URL 里，回到用它的步骤时继续生效。
+- 应用内进入实验室的新链接用 `labHref(id?, { frame, compare, from, … })`（带 `mode=lab`）；`attentionLabLink` 保持原样（不带 `mode`，靠 `mechanism` 进入实验室）。进入导览某一步用 `guideHref({ lesson, step, q, h, m, n, from })` 或 `lessonPath(state, from)`；进入某种机制所在的一族用 `familyHref(id, { from })`。
 
 ### 课程数值与保真说明（`src/lib/attention/lesson.ts`）
 
@@ -143,14 +154,83 @@ Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 
 - **为讲解而做的简化**：维度有名字，且投影后仍在同一组有名字的维度里（真实模型的维度没有名字）；词向量里已经带了一点句子信息（「小猫」是主动方），真实模型里这来自位置编码和前面的层；四个 Head 的意图是手工设计的；课程里没有位置编码，所以没有「看前一个词」这种按位置工作的 Head（H3 找的是连接词，对「它」来说恰好是前一个词）；每个 Head 用 4 维、Concat 为 16 维再投影回 4 维（与实验室相同的扩张式教学投影）；省略 bias、Residual、归一化和 FFN。部分（Head，提问词）组合的权重接近平均，表示这个 Head 对这个词没有明显偏好。
 - 课程用自己的句子和数值，不复用实验室的 8 个 token：两边的数字因此不会被误认为应当相同。`lesson.ts` 不 import 实验室引擎（导览 chunk 里不带引擎），自带的 `project` / `softmax` 由测试与引擎的同名函数逐数核对。
 
+### 第 2 章：Why a KV cache · 为什么需要 KV Cache（`lesson=2`）
+
+沿用第 1 章的句子和数值（同一个 `buildLesson(LESSON_FIXTURE)`），计数来自 `cacheCost.ts`：
+
+| 步 | 标题 | 图与 Try it |
+| --- | --- | --- |
+| 1 `generate` | Generation is one token at a time · 生成是一个一个来的 | 当前 token 一个 Q，要用到它和它之前所有 token 的 K、V；最后一行是第 1 章 H0 的权重。Earlier / Later（或点 token）挪动当前 token（`q`） |
+| 2 `recompute` | Recomputing vs. remembering · 重算还是记住 | 每行是生成的一步：`K·V` = 这一步新算的，`✓` = 从缓存里读的（`kvCellState`）。「No cache / With cache」切换，合计 1+2+…+n 对 n，另有更长序列的表（`RECOMPUTE_LENGTHS`）；「为什么可以存」用课程里 k(小猫) 在第 1 步和第 n 步是同一个向量来说明 |
+| 3 `prefill` | Prefill and decode · 预填充与逐个生成 | 第 1 章的掩码三角形分成两段：前 `n` 行 Prefill 一次填满，其余每步一行；下面是缓存条目。Shorter / Longer prompt 挪动分界（`n`，1–5，默认 4） |
+| 4 `cost` | What the cache costs · 缓存有多大 | 公式 `层数 × head 数 × 每个 head 的维度 × 2`；示例配置（40 层 × 64 head × 64 维、FP16 → 每 token 640 KiB、8,192 token 5 GiB）标注 “Theoretical estimate” 与 “Example configuration · 为了好算取的整数，不是照某个模型的配置写的”；「并发 × 上下文」的大小表；滑块选上下文（1K–1M）、下拉选并发 |
+| 5 `levers` | So what would you change? · 那可以改哪里 | 成本式的每一项是一个按钮（`COST_LEVERS`）：留下的 token 数 → 窗口 / 摘要 / 状态三族，层数 → 摘要一族（跨层共享）以及状态、窗口两族（让一部分层根本不存逐 token 的缓存），K/V 份数 → 共用 K/V 与 latent（所有 head 共用一条），每份大小 → latent，每个数的字节数 → 不是注意力机制；另一条式子「每一步读多少」→ 稀疏一族，并标明它省的是计算、不是存储。章末回顾与进入第 3 章的链接 |
+
+- 「不缓存 n(n+1)/2 次」数的是**一层里为多少个 token 算 K/V**；课文写明真实模型有很多层，没有缓存时整段前缀要在每一层重算。
+- 「缓存为什么成立」有一条测试：用句子的任意前缀重建课程，前缀里每个 token 的 K、V 以及已经算出的每一行权重和输出，与整句的结果逐数相同。
+- 成本公式与实验室的记账一致：`kvCacheBytes` 对 MHA / GQA / MQA 在多种长度、层数、并发下等于 `memoryLedger` 的字节数。示例配置是为了好算而取的整数，文案和测试都不把它归到任何目录模型名下；最初用的 32 × 32 × 128 恰好是一个知名 7B 模型的形状（QA 第 1 轮指出），已换成不与具体模型重合的 40 × 64 × 64。
+- 「旧 token 的 K/V 不会变」写明了适用范围（每一层都是因果注意力的解码器）；课程只有一层，演示框里也说明了这一点。Decode 的顺序按实验室的 Prepare Memory → Score 写：先把新 token 的 K/V 追加进缓存，再用它的 Q 读缓存（包括它自己的）。`CONCEPTS.decode` 同步改成这个顺序。
+
+### 第 3 章：How attention evolved · 注意力怎么演进（`lesson=3`）
+
+概览一步 + 每族一步 + 回顾一步。六族就是实验室说明文字的六个家族（`CAPTION_FAMILY`），成员完全相同；工具栏的八个分组各自落在一族之内。压缩 / 共享历史这一线（CSA / HCA / CSA2）是独立的一族，与演进页故事线里「稀疏读取」「压缩并共享历史」是两个节拍一致。
+
+| 步 | 族（`FamilyId`） | 机制 | 在课程句子上重算的 | 这一步自己的参数 |
+| --- | --- | --- | --- | --- |
+| 2 | A `share` · Share K/V across heads · 多个 Head 共用 K/V | MHA（基线）、MQA、GQA | 是：`sharedKvLesson` | `m`（默认 GQA） |
+| 3 | B `latent` · Store something smaller · 存得更小 | MLA | 否：结构 + 存储的账 | — |
+| 4 | C `window` · Keep only a window · 只留一段窗口 | SWA | 是：`windowKeep` | `n` = W（默认 3） |
+| 5 | D `sparse` · Read only what matters · 只读选中的 | DSA、QSA、MSA | 是：`topKKeep` | `m`（默认 DSA）、`n` = k（默认 2） |
+| 6 | E `summaries` · Compress and share history · 压缩并共享历史 | CSA、HCA、CSA2 | 否：结构 + 存储的账 | `m`（默认 CSA） |
+| 7 | F `state` · Replace the cache with a state · 用固定大小的状态代替缓存 | GDN、KDA | 否：结构 + 存储的账 | `m`（默认 GDN） |
+
+概览一步从上到下：六族的「改了这张图的哪里」卡片（放在最前面，先给出框架）→ 第 1 章的基线图 → Try it（排序）→ 13 行的完整表（放在一个展开块里：宽于 700px 时默认展开，手机上默认收起；点任何一种排序都会展开它）。
+
+每个族的步骤从上到下：（从演进页进来时）“← Back to <模型名>” → 前 / 后对比图（第 1 章的缓存网格：每个 head 一行、每个 token 一格，对比这一族改过的样子）→ 标签（“Recomputed on the lesson sentence” 或 “Structure only”）→ 数字表或结构读数 → Try it → **Same / Changes / Saves / Costs** 四行 → 这一族每种机制的一句话（名字是 `Term` 弹层）、“Open in the Lab · 在实验室里看”、“Where models use it · 哪些模型在用” → **Storage and reads at a glance**（本族机制对比 MHA；稀疏一族另把每种机制的底座排在它前面，标 “base of …”）。
+
+稀疏一族的文案与表必须同时成立：稀疏读取本身不省存储（主缓存仍保留每个 token，另存一份 Indexer K），而表里 DSA / QSA / MSA 每 token 的字节数比 MHA 小，是因为它们的底座缓存本来就小。所以 Costs 写的是「和它自己的底座比（DSA 的底座是 MLA，QSA / MSA 的底座是 GQA），存储没有省」，表下有一段由 `familyStats` 算出的分解：DSA 12 B = MLA 8 B + Indexer K 4 B；QSA 33 B = GQA 32 B + Indexer K 平均 1 B；MSA 36 B = GQA 32 B + Indexer K 4 B（`families.test.ts` 用引擎的账本逐长度核对「主缓存 = 底座、多出来的全是索引」）。窗口一族的表下注明实验室的 SWA 用 2 组 K/V（3 × 2 × 8 × 2 B = 96 B），而上面的图沿用第 1 章的四行。
+
+**三种重算的规则（`lessonVariants.ts`，都有独立 oracle 的测试：每行和为 1、读不到的 token 恰为 0）**
+
+- 共用 K/V：Head 按顺序平均分组（与引擎的 `headToKV` 相同），同组的 Head 借用组里编号最小的那个 Head 的 W_K / W_V，各自的 W_Q 不变。组数 4 时就是第 1 章。课文写明真实模型的共用 K/V 是带着共用训练的，这些数字只说明「共用之后各 Head 仍然不同」。看点：全部共用一份 K/V 时，「它」在四个 Head 里仍然分别最关注 小猫 / 追 / 老鼠 / 因为。
+- 窗口：把早于 `t−W+1` 的 token 的分数改成 −∞ 再 softmax（与实验室 SWA 的读取范围相同）。看点：提问词「它」在 W ≥ 5 时最关注「小猫」（0.59）；W ≤ 4 时「小猫」在窗口外、权重为 0，最大权重落到「它」自己。实验室的窗口 W = 3 是默认值。
+- Top-k：只保留看得见的 token 里分数最高的 k 个（并列时靠前的优先，与引擎的 `topK` 相同）再 softmax。**这个小例子直接用 H0 自己的分数来挑**；课文写明真实的索引器是另一个单独的小网络，有自己的 Q 和 K，名单由多个 Head 共用。看点：k = 2 时「它」读「小猫」「它」，权重 0.74 / 0.26，丢掉的权重 0.20。
+
+latent、摘要、状态三族不重算数字（各自需要另一组教学数值，实验室里有完整计算）：图里只有结构——每格变小、几个 token 并成一条摘要（块大小取实验室的 `LAB_BLOCKS`，由测试与引擎的候选块 / 存储区对齐）、四层共用一份 Global KV、每个 Head 一个 d × d 的状态（衰减系数 α 读自实验室的轨迹）——以及存储的账。状态一族的公式栏原样显示 `ATTENTION_THEORY` 里已核验的更新式。
+
+**「存多少、读多少」表（`familyStats.ts`）**。数字全部读自实验室引擎，不手写：
+
+| 列 | 来源 |
+| --- | --- |
+| Stored per new token | `memoryLedger(id, L)` 在长上下文处的斜率（L = 1024 起、跨 4 个 token 取平均，块机制因此是平均值）；状态机制写成 “Fixed state, no per-token growth”（不写成 0 字节），窗口机制写成 “Nothing more once the window is full” |
+| Read per step | 实验室轨迹最后一个 token（t8）上每个 Head 实际选中的条目数；CSA / HCA 另分出「几条摘要 + 几个窗口 token」；GDN / KDA 为「不读缓存，读自己的状态」；CSA2 为 Structure only |
+| Grows with context? | 由上一列的种类得出 |
+
+除 CSA2 外都只算一层（实验室主场景也只计算一层）；CSA2 讲的是四层之间的共享，算的是四层合计并另给每层的数。表下注明这是实验室教学配置的数字（4 个 head、每个 4 维；K/V 与索引 FP16、状态 FP32），不是任何真实模型的数字。当前的 13 行（每 token 字节数 / t8 时合计 / 每步读取）钉在 `familyStats.test.ts`：MHA 64 B · 512 B · 8，MQA 16 · 128 · 8，GQA 32 · 256 · 8，MLA 8 · 64 · 8，SWA 0（窗口）· 96 · 3，DSA 12 · 96 · 2，QSA 33 · 264 · 4，MSA 36 · 288 · 4，CSA 6 · 88 · 4，HCA 2 · 40 · 4，CSA2 12（四层，每层 3）· 224 · 结构，GDN / KDA 固定状态 256 B。手机上这张表每种机制一张小卡片，不横向滚动。
+
+**进入一族的链接**
+
+- 演进页的机制标签（`MechanismChips`）：主链接 “Explain · 讲解 →” = `familyHref(id, { from: 模型 id })`；档案里每种机制另有一个次要的 “Lab ↗”（`attentionLabLink`，仍是 `mechanism` + `trace=2&frame=45` + `from`），列表行里只有讲解链接。
+- 故事节拍：主链接 “Explain · 讲解 →” 讲的是这一拍引入的机制（`explainTarget(beat.lab)`：baseline → GQA，kv-compress → MLA，sparse-read → DSA，shared-history → HCA，fixed-state → KDA），`from` 是这一拍的起点模型；“Lab ↗” 仍打开原来的对比。
+- Attention 页下方「机制速查」：每行保留 Open lab，新增 “Explain · 讲解 →”。
+- `from` 是有效的目录 id 时，族的步骤顶部显示 “← Back to <模型名>”。它回到演进页**离开时的状态**（视图、选中的模型、对比选择、故事节拍）：链接带着 `back`，`evolutionReturnLink(back, from)` 只认演进页自己的参数；没有 `back` 的手写链接回到 `tab=evolution&model=<id>`。`from` / `back` 在课程内换步、换机制、换章时保留，“Open in the Lab” 也带着它们。
+- “Open in the Lab” 落在实验室最后一个 token（t8）上、最能看到这种机制自己的那个阶段（`FAMILY_LAB_STAGE`）：MHA / MQA / GQA / MLA → Score（frame 45），SWA / CSA / HCA → Prepare Memory（43），DSA / QSA / MSA / CSA2 → Route（44），GDN / KDA → Write（46）；测试保证不落在该机制的空阶段上。
+- 「哪些模型在用」= `modelsUsing(id, ARCHITECTURE_MODELS)`：目录里把该机制列进 `mechanisms` 的模型，厂商原话在前、本目录归类（界面标 `classified`）在后，再按发布日期从新到旧，最多 3 个；MHA、MQA 目前没有目录模型列出，显示一句说明。
+
+**文案约束（`lessonChapters.test.ts`）**：第 2 章不点名任何机制；每一族的文案只能出现本族机制、基线 MHA，以及稀疏一族各机制的底座（`FAMILY_BASES`，与实验室说明的 `CAPTION_BASES` 相同：DSA → MLA，QSA / MSA → GQA）的名字；每种机制恰有一句、且只属于自己的族；不出现「首创 / 第一个 / 最早 / 率先 / first / earliest」之类的说法；引用目录数字的四句（Llama 3 70B 的 64 / 8、DeepSeek-V3 的 512 + 64 = 576、DeepSeek-V3.2-Exp 的 top-2048、Qwen3.5 每 3 层 GDN 配 1 层注意力）里的每个数都必须出现在演进故事线对应节拍的文字里（后者由 `storyline.test.ts` 与目录条目核对）；写「实验室里…」的数字（W = 3、Top-2、α = 0.8、2 / 4 个 token 一条摘要…）与引擎的常量或轨迹核对。
+
 ### 交互与无障碍
 
-- 步骤条（1–7，当前步 `aria-current="step"`）、图下方的 Prev / Next（内联，不固定在底部）、“Step 3 of 7”。
+- 章节切换（三个按钮，当前章 `aria-current="true"`；换章回到该章第 1 步，提问词保留）。
+- 走到头会失效的步进按钮（第 1 章掩码步、第 2 章第 1–3 步的 Earlier / Later、Shorter / Longer）用 `aria-disabled` 而不是 `disabled`：按钮在自己有焦点时被禁用会让键盘焦点掉到 `<body>`，下一次方向键就会换步。到头后它仍可聚焦，只是不再动作（`StepperButton`）。
+- 写进 URL 的数字（窗口大小、Top-k、提示词长度、步进按钮移动的提问词）先更新本地值再写 URL（`useEagerNumber`）：URL 的提交在 router 的 transition 里，直接绑定 URL 的控件在连按时会读到旧值而漏掉几步。外部来的值（链接、Back）在手离开控件后照常生效。
+- 步骤条（当前章的步骤，当前步 `aria-current="step"`）、图下方的 Prev / Next（内联，不固定在底部；跨章时按钮写明 “Next · Chapter 2”）、“Step 3 of 7”。
 - 键盘 ← / → 在整个 tab 上换步；以下情况不处理：按着修饰键、事件已被处理（`defaultPrevented`）、目标是 input / select / textarea / 滑块、在 `[role=tablist]`（页面顶部的 tab 条自己用方向键切换）或对话框 / 弹层内。判定在纯函数 `resolveShortcut` 里。
-- 换步后焦点移到该步标题；只有标题不在可视区域（或被吸顶导航遮住）时才滚动。`aria-live="polite"` 播报 “Step 3 of 7: Score = Q · K”。
+- 换步后焦点移到该步标题（经步骤条、Prev / Next、方向键、章节切换，或图里的链接——例如成本式里的「去这一族」、概览里的族卡片、速查表的 Explain）；只有标题不在可视区域（或被吸顶导航遮住）时才滚动。`aria-live="polite"` 的播报三章都带章号（“Chapter 1, Step 3 of 7: Score = Q · K”、“Chapter 3, Step 4 of 8: Keep only a window”），从第 2 章退回第 1 章时也是如此。
+- 第 2、3 章的滑块（上下文长度、窗口大小、Top-k）和下拉框自己处理方向键，不会换步；高度不低于 40px。
 - 每张图的表头都是六个 token 按钮：点任何一个就把它设为提问词（写入 `q`），所有步骤按它重算。
 - 图主要是表格（数字本身就是文本）；连线图、三角掩码图和堆叠条带 `role="img"` 与文字摘要。颜色角色全课一致：Q、K、V、score / weight、output 各一种颜色；被掩码的区域用斜线底纹并写明 −∞，不单靠颜色。
-- Q、K、V、attention head、dot product、softmax、causal mask、attention weight 加入 `CONCEPTS`，在课文首次出现处是可点开的 `Concept`。
+- Q、K、V、attention head、dot product、softmax、causal mask、attention weight 加入 `CONCEPTS`，在课文首次出现处是可点开的 `Concept`。第 2 章用到已有的 KV Cache / Prefill / Decode / FP8；第 3 章新增三个基础概念：`latent`（Latent Vector）、`sliding-window`、`state-matrix`，并用到已有的 `top-k`。它们只加进 `CONCEPTS`，不进 `TERMS` / `MechanismId`。
 
 ## 实验室：2D 图解、说明、播放
 
@@ -195,7 +275,7 @@ Attention 页有两种体验，顶部的 **Guide · 导览 | Lab · 实验室** 
   - 否则是外部导航（链接、粘贴的 hash、Back / Forward）→ URL 赢：在那次渲染里把播放头移到 URL 的帧、停止 Auto，尚未触发的写回被取消（定时器随 effect 清理；触发前还会再核对一次「排队时的状态」是否仍是当前状态）。
   - 实验室不拥有的参数（`mode`、`from`、`tab`）不参与比较，所以 tab 自己补写 `mode=lab` 不会被当成导航。
   - 「上次见到的状态」是 React state 而不是渲染期间修改的 ref，pending 集合只在提交后修改，所以在 dev server 的 StrictMode 双重渲染下也成立。早先的实现只比较 `trace:frame`：跳到「帧号相同、机制或对比不同」的链接不被视为导航，400 ms 后旧播放头被写回、覆盖了新链接（QA-P0-01）。
-- 应用自己生成的实验室链接都带明确的机制和一个非平凡的帧：导览末尾与「Start with plain attention」→ MHA 的 frame 45；演进页的机制标签与故事节拍（`attentionLabLink`）→ `trace=2&frame=45`。没有 `mechanism` 的旧链接仍然打开 GQA。
+- 应用自己生成的实验室链接都带明确的机制和一个非平凡的帧：导览末尾与「Start with plain attention」→ MHA 的 frame 45；演进页档案里的 “Lab ↗” 与故事节拍的 “Lab ↗”（`attentionLabLink`）→ `trace=2&frame=45`；导览第 3 章每种机制的 “Open in the Lab” → `familyLabFrame(id)`（见「进入一族的链接」）；第 3 章回顾 → MHA 对比 GQA 的 frame 45。没有 `mechanism` 的旧链接仍然打开 GQA。
 
 ## 演进页的叙事数据
 
@@ -309,7 +389,7 @@ npm run build
   node scripts/evolution-repro.mjs [baseUrl] [--shots <截图目录>]
   ```
 
-  覆盖：默认演进图（30 个节点、17 条连线、标签不重叠不截断、文字 ≥12px）、选中节点 → 底部提示行与档案（段落顺序、状态徽标、折叠的「N axes unchanged」、默认收起的 Evidence & sources、Baseline 切换）、谱系条（链的顺序与徽标、分支、当前项 `aria-current`、点击切换模型且保留视图与节拍、无谱系的提示）、键盘导航（方向键 / Home / End / Enter / Space / Esc 与 roving tabindex）、故事节拍高亮与 Prev / Next、旧链接（`model=`、`models=a,b`）与未知 id、列表视图的搜索与写入 URL 的 vendor / feature 筛选、0 结果、按厂商分组、对比托盘 → 面板 → Esc / Back 关闭、只看差异、Term 弹层（打开 / Esc / 焦点归还 / 对话框内）、机制链接进入 Attention tab（带 `mechanism` + `from`、不带 `model`）与 tab 往返恢复 `evo` / `beat`、900px 下图在自己的盒子里横向滚动且泳道表头吸附、390×844 两个视图无横向溢出（紧凑圆点图、触控目标 ≥40px、托盘在底部 tab 栏之上、对比面板按维度堆叠、Term 底部抽屉），以及 `reducedMotion: 'reduce'` 下整套桌面流程重跑一遍。脚本里的断言都轮询等待：URL 状态由 React Router 放在 transition 里提交，DOM 会比点击晚几帧。
+  覆盖：默认演进图（30 个节点、17 条连线、标签不重叠不截断、文字 ≥12px）、选中节点 → 底部提示行与档案（段落顺序、状态徽标、折叠的「N axes unchanged」、默认收起的 Evidence & sources、Baseline 切换）、谱系条（链的顺序与徽标、分支、当前项 `aria-current`、点击切换模型且保留视图与节拍、无谱系的提示）、键盘导航（方向键 / Home / End / Enter / Space / Esc 与 roving tabindex）、故事节拍高亮与 Prev / Next、旧链接（`model=`、`models=a,b`）与未知 id、列表视图的搜索与写入 URL 的 vendor / feature 筛选、0 结果、按厂商分组、对比托盘 → 面板 → Esc / Back 关闭、只看差异、Term 弹层（打开 / Esc / 焦点归还 / 对话框内）、机制标签进入导览第 3 章对应的一族（`lesson=3&step=N&m=<id>&from=<模型>`，不带 `model` / `mechanism`）、族的步骤给出回到该模型的链接、Back 回到原来的列表状态，档案里的 “Lab ↗” 进入实验室（带 `mechanism` + `from`），故事节拍的 Explain / Lab 两个链接，以及 tab 往返恢复 `evo` / `beat`、900px 下图在自己的盒子里横向滚动且泳道表头吸附、390×844 两个视图无横向溢出（紧凑圆点图、触控目标 ≥40px、托盘在底部 tab 栏之上、对比面板按维度堆叠、Term 底部抽屉），以及 `reducedMotion: 'reduce'` 下整套桌面流程重跑一遍。脚本里的断言都轮询等待：URL 状态由 React Router 放在 transition 里提交，DOM 会比点击晚几帧。
 - **Attention 导览与 Guide | Lab 路由**：`scripts/attention-guide-repro.mjs`（Node Playwright，只跑 Chromium）。
 
   ```bash
@@ -317,7 +397,16 @@ npm run build
   node scripts/attention-guide-repro.mjs [baseUrl] [--shots <截图目录>]
   ```
 
-  脚本通过 Vite 的 SSR loader 直接加载 `src/lib/attention/lesson.ts`，屏幕上的每个数字都与 `buildLesson(LESSON_FIXTURE)` 比较（脚本里没有第二份算法）。覆盖：`tab=attention` 与旧书签 `trace=2&frame=0` 进入导览；七步分别经步骤条、Next / Prev、← / → 到达，标题、进度、实验室阶段、公式条点亮的项、焦点与播报；每一步的图与 Try it（投影逐行、先猜再看、点分数看算式、掩码三角与前后挪动、缩放开关、逐 token 贡献、四个 Head 与 Concat / Wᴼ）；换提问词后各步重算；刷新与分享链接恢复 `step` / `q` / `h`，非法值被夹住；← / → 不抢页面 tab 条、滑块、select、文本框和 Concept 弹层的方向键；tab 往返恢复课程步骤；导览模式下没有 `canvas`、不请求实验室与 three.js；模式切换 push 一条历史、实验室写回 `frame` 和刷新后仍在实验室、Back 回到原步骤；所有旧链接与本文档里的 Attention 链接仍打开实验室且状态不变；课程末尾的 Open in the Lab、机制速查表、演进页的机制标签与故事节拍链接都进入实验室；390×844 下每一步无横向溢出、文字 ≥12px、触控目标 ≥40px；`reducedMotion: 'reduce'` 下整套桌面流程重跑，且没有任何元素带 transition / animation、页面不会自己前进。
+  脚本通过 Vite 的 SSR loader 直接加载应用自己的纯模块（`lesson.ts`、`cacheCost.ts`、`lessonVariants.ts`、`familyStats.ts`、`familyModels.ts`、`families.ts` 与文案数据），屏幕上的每个数字都与它们比较（脚本里没有第二份算法）。覆盖：
+  - 第 1 章：`tab=attention` 与旧书签 `trace=2&frame=0` 进入导览；七步分别经步骤条、Next / Prev、← / → 到达，标题、进度、实验室阶段、公式条点亮的项、焦点与播报；每一步的图与 Try it（投影逐行、先猜再看、点分数看算式、掩码三角与前后挪动、缩放开关、逐 token 贡献、四个 Head 与 Concat / Wᴼ）；换提问词后各步重算；刷新与分享链接恢复 `step` / `q` / `h`，非法值被夹住；← / → 不抢页面 tab 条、滑块、select、文本框和 Concept 弹层的方向键；tab 往返恢复课程步骤。
+  - 章节：章节切换（三章、当前章标记、换章保留提问词）；第 2、3 章每一步经步骤条到达（标题、进度、带章号的播报、实验室一行、恰好一个 Try it、token 选择器只在用到提问词的步骤出现）；Next / Prev 与 → / ← 走完三章并跨过两处章界（末步 Next 禁用）。
+  - 第 2 章：每一步的数字与 `cacheCost.ts` 一致——当前 token 需要的 K / V、不缓存与缓存两种模式下每一格的状态与合计、更长序列的表、Prefill / Decode 分界的每个位置（`n` 写入 URL）、示例配置下三组「上下文 × 并发」的大小与表里每一格、成本式每一项指向的族及其链接；滑块自己处理方向键。
+  - 第 3 章：概览的基线权重、六张族卡片的链接、13 行存储表在三种排序下与 `familyStats` 逐行一致；共用 K/V 的三种组数、窗口大小 1–6（「它」在 W < 5 时读不到「小猫」）、Top-k 1–6 与三种机制的挑选粒度，全部与 `lessonVariants.ts` 逐数一致；latent / 摘要（CSA、HCA、CSA2）/ 状态（GDN、KDA，含 α 与更新式原文）的结构读数；每一族的 Same / Changes / Saves / Costs、每种机制的一句话、Term 弹层、Lab 链接、「哪些模型在用」（含 classified 标记）与本族存储表；换提问词后各族重算；回顾与三个出口。
+  - QA 第 1 轮新增：从带节拍、对比选择、列表视图的演进页进入讲解再点 “Back to <模型>”，回到逐字相同的 URL（档案链接、列表行、节拍链接各一遍，另测地图视图；在族的步骤上刷新、在课程里换步换章之后仍然成立）；四处步进按钮用键盘走到两端，焦点始终在按钮上、不在 `<body>`，课程步骤不变；窗口与 Top-k 滑块在连按、长按、并发按键下每一次都生效；变淡的公式符号、“—” 格、prefill 标签的对比度 ≥ 4.5:1；手机上族的图里没有被截断的行 / 列标签，行标签不压到第一个格子下面。
+  - 链接：刷新与分享链接恢复章 / 步 / `q` / `m` / `n`，别的族的机制、越界的数字被改写掉，`lesson` 胜过残留的实验室 `mechanism`；演进页列表行的机制标签 → 族的步骤 → “Back to <模型>” → 档案的往返，档案里同时有 Explain 与 Lab 两种链接，五个故事节拍的 Explain 落在各自的族上，速查表 13 行的 Explain；每一个「哪些模型在用」链接都打开那个模型的档案；13 个 “Open in the Lab” 逐个落在正确的机制、`familyLabFrame` 那一帧，且该阶段非空（This step 没有 empty 标记、图里有路径）。
+  - 导览模式下（三章都走完之后）没有 `canvas`、不请求实验室与 three.js；模式切换 push 一条历史、实验室写回 `frame` 和刷新后仍在实验室、Back 回到原步骤；所有旧链接与本文档里的 Attention 链接仍打开实验室且状态不变；课程末尾的 Open in the Lab、机制速查表的 Open lab、档案里的 Lab ↗ 与故事节拍的 Lab ↗ 都进入实验室。
+  - 手机：390×844 下第 1 章每一步，390×844 与 360×740 下第 2、3 章每一步及其 Try it 之后的状态——无横向溢出、文字 ≥12px、触控目标 ≥40px、步骤内没有宽过屏幕的元素、存储表不横向滚动。横向溢出按布局视口（`clientWidth`）量：手机模拟下 `innerWidth` 会随内容变宽，只比 `scrollWidth - innerWidth` 会漏报（三个脚本的 `overflow()` 都已改成两者取大）。
+  - `reducedMotion: 'reduce'` 下整套桌面流程重跑，三章的每一步都没有任何元素带 transition / animation，页面不会自己前进。
 - **Attention 实验室**：`scripts/attention-lab-repro.mjs`（Node Playwright，仅 Chromium）。
 
   ```bash
@@ -346,6 +435,14 @@ npm run build
 - `UNPROFILED_RELEASES` 当前为空：本批候选中没有 “官方存在但不足三个维度” 的模型。
 - Attention 维度的命名复核（QA 第 1 轮后）：厂商原话——MiniMax M3.1 Flash（MSA）、Qwen4-35B-A3B（Gated DeltaNet / Qwen Sparse Attention）、Kimi K3.1 Pro（KDA / Gated DSA）、Mistral Large 4 的 DSA 与 YOCO（技术报告 §1、§3.2.2、§3.2.3）、两个 DeepSeek 条目的 sliding window。本目录的分类（界面标注 classified，说明中写明依据）——DeepSeek-V4.1-Flash-1017 的 CSA2 与 CED（config.json 与 V4.1-Flash@dba1be0a 逐字节相同，前代模型卡命名）、DeepSeek-V4-Flash-Vision-Exp 的 CSA / HCA（官方称 “DFlash attention”；Attention 字段与 V4-Flash@60d8d707 逐项相同，前代模型卡命名）、Mistral Large 4 的 MLA（报告只在初始设计中称 “Ragged MLA”；发布的 config 保留 kv_lora_rank 与 kv_a_proj_with_mqa / kv_b_proj）、Qwen3.8-27B 与 Nemotron 3.5 Super VL 的 GQA（按 Q / KV 头数归类）。
 - 2026-09-12 的 22 个 profile 未重读；重构前后由 `architectureModels.characterization.test.ts` 逐字段固定（厂商展示名除外，已统一为每个厂商一个名称）。
+
+### 导览第 2、3 章验收记录（2026-12-08）
+
+- `npm run typecheck`、`npm run build` 通过；`npm test` 155 个文件 / 3,210 项通过（QA 第 1 轮修复之后）。新增：`families.test.ts`（13 种机制各属一族、与 `CAPTION_FAMILY` / 工具栏分组 / 故事节拍一致、Lab 帧非空）、`cacheCost.test.ts`（计数的暴力 oracle、与 `memoryLedger` 一致、前缀不变性）、`lessonVariants.test.ts`（三种重算对独立 oracle、块布局与引擎的候选块 / 存储区一致）、`familyStats.test.ts`（等于引擎的账本与轨迹、钉住的 13 行、排序）、`familyModels.test.ts`、`lessonChapters.test.ts`（文案约束），并扩充 `lessonSteps.test.ts`（多章）、`routeState.test.ts` / `architectureUrl.test.ts`（`m` / `n`）、`AttentionTab.test.ts`（跨章导航的 DOM 测试）。原先钉在「第 2 章 coming soon」占位上的断言（第 7 步 Next 禁用、`nextStatus`、第 2 章回落到第 1 章）改为新的行为；引擎、理论文本、实验室说明未改。
+- `scripts/attention-guide-repro.mjs` 68 / 68（原 35 步；QA 第 1 轮后新增 8 步）、`scripts/evolution-repro.mjs` 30 / 30、`scripts/attention-lab-repro.mjs` 21 / 21，在 dev server（StrictMode）和生产构建的 `vite preview` 上各跑一遍。
+- QA 第 1 轮（0 P0 / 5 P1 / 20 P2，数值全部核对无误）后修复：Back 链接保留演进页状态（新参数 `back`）；步进按钮到头不丢焦点；手机上 MQA 行标签写成 `H0–H3`；稀疏一族的文案与表（底座行 + 分解说明）；Decode 的读写顺序；滑块连按不漏值；播报统一带章号；三处对比度；概览先放六族卡片、13 行表可收起；示例配置改为 40 × 64 × 64；以及报告里给了建议措辞的文案修正（因果掩码的适用范围、索引器仍要给全部历史打分、HCA 读的是当前块之前的摘要、CSA 的重叠、成本式各项对应的族）。未做的 P2：360px 下第 2 章第 2 步 token 按钮宽 39.66px（P2-4）、选中状态主要靠颜色与表格缺 `aria-sort`（P2-5）、「哪些模型在用」不含文案引用的模型也没有 “+N more”（P2-16）、按读取量排序时 GDN / KDA 排在最后（P2-17）、图里不标出 CSA 实际挑中的那条摘要（要另一组数，课程不算）、手机上按机制折叠 “In this family”。
+- 产物：`AttentionTab` chunk 57.1 → 65.3 kB（gzip 17.8 → 21.0 kB）、CSS 25.0 → 28.0 kB；第 2 章 `lessonFigures2` 27.2 kB（gzip 9.2）+ CSS 5.3 kB，第 3 章 `lessonFigures3` 55.0 kB（gzip 18.2）+ CSS 9.4 kB，都只在进入该章时请求；引擎拆成与实验室共用的 `engine` chunk 20.6 kB（gzip 9.2），实验室 chunk 因此 126.6 → 105.8 kB。three.js 仍只在 `view=3d` 时请求。
+- 已知缺口：第 1 章在 360px 宽度下，第 3、7 步的 token 按钮宽 38 / 36px（高 60px）；脚本对第 1 章只审 390px，这是上线时就有的情况，本次未改。
 
 ### 实验室可读性改版验收记录（2026-12-07）
 

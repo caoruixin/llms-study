@@ -1,0 +1,270 @@
+/* Chapter 2 of the Guided lesson ("Why a KV cache"). Loaded with the chapter's lazy chunk; builds on attention.css
+   (same prefix, same role colours). Nothing depends on motion; text is 12px or larger and controls 40px or taller. */
+
+/* ── ① What has been written so far ─────────────────────────────────────────────────────────────────────── */
+.arch-attn-written {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 13px;
+  color: var(--attn-dim);
+}
+.arch-attn-written b {
+  margin-right: 4px;
+  font-weight: 600;
+}
+.arch-attn-written span {
+  padding: 1px 8px;
+  border: 1px solid var(--attn-line);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--attn-fg);
+}
+.arch-attn-written span[data-state='current'] {
+  border-color: var(--attn-q);
+  box-shadow: inset 0 -3px 0 var(--attn-q);
+}
+.arch-attn-written span[data-state='future'] {
+  border-style: dashed;
+  border-color: #b9b09d;
+  background: var(--attn-hatch);
+  font-weight: 400;
+  color: #5f5b52;
+}
+
+/* ── ② One row per generation step: which K/V are computed, which are read from the cache ───────────────── */
+.arch-attn-table.is-steps {
+  --attn-label: 96px;
+}
+.arch-attn-kv {
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+.arch-attn-kv[data-state='computed'],
+.arch-attn-kv-swatch[data-state='computed'] {
+  border-color: var(--attn-k);
+  background: color-mix(in srgb, var(--attn-k) 26%, #fff);
+  font-weight: 700;
+  color: #0b4f4d;
+}
+.arch-attn-kv[data-state='reused'],
+.arch-attn-kv-swatch[data-state='reused'] {
+  border: 1px dashed #8fb5b3;
+  background: #fff;
+  color: var(--attn-k);
+}
+.arch-attn-kv[data-state='none'] {
+  border: 1px dotted #e3ded1;
+}
+.arch-attn-table.is-steps tr[data-pending] .arch-attn-kv[data-state='computed'] {
+  border-color: #cfc8ba;
+  background: #f4f1ea;
+  font-weight: 400;
+  color: #6e6a60;
+}
+.arch-attn-table.is-steps tr[data-pending] .arch-attn-kv[data-state='reused'] {
+  border-color: #d9d3c6;
+  color: #8b867b;
+}
+.arch-attn-table.is-steps tr[data-pending] .arch-attn-rowhead .arch-attn-dim-en {
+  font-weight: 400;
+  color: var(--attn-dim);
+}
+.arch-attn-kv-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+
+/* ── ③ The mask triangle in two phases, and the cache it fills ──────────────────────────────────────────── */
+.arch-attn-triangle.is-phases .arch-attn-triangle-row {
+  padding: 1px 4px;
+  border-left: 4px solid transparent;
+}
+.arch-attn-triangle.is-phases .arch-attn-triangle-row[data-phase='prefill'] {
+  border-left-color: var(--attn-k);
+  background: color-mix(in srgb, var(--attn-k) 9%, #fff);
+}
+.arch-attn-triangle.is-phases .arch-attn-triangle-row[data-phase='decode'] {
+  border-left-color: var(--attn-q);
+}
+.arch-attn-triangle.is-phases .arch-attn-triangle-row[data-phase='prefill'] i[data-state='visible'] {
+  border-color: var(--attn-k);
+  background: color-mix(in srgb, var(--attn-k) 34%, #fff);
+}
+.arch-attn-triangle.is-phases .arch-attn-triangle-row[data-phase='decode'] i[data-state='visible'] {
+  border-color: var(--attn-q);
+  background: color-mix(in srgb, var(--attn-q) 22%, #fff);
+}
+.arch-attn-triangle.is-phases .arch-attn-triangle-row[data-phase='prefill'] .arch-attn-triangle-now {
+  color: var(--attn-k);
+}
+.arch-attn-phase-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+.arch-attn-phase-swatch[data-phase='prefill'] {
+  border: 1px solid var(--attn-k);
+  background: color-mix(in srgb, var(--attn-k) 34%, #fff);
+}
+.arch-attn-phase-swatch[data-phase='decode'] {
+  border: 1px solid var(--attn-q);
+  background: color-mix(in srgb, var(--attn-q) 22%, #fff);
+}
+.arch-attn-cache-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #eee7da;
+  border-radius: 10px;
+  background: #fffefa;
+}
+.arch-attn-cache-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.arch-attn-cache-entries span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 48px;
+  padding: 2px 6px;
+  border: 1px solid var(--attn-q);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--attn-q) 10%, #fff);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.arch-attn-cache-entries span[data-phase='prefill'] {
+  border-color: var(--attn-k);
+  background: color-mix(in srgb, var(--attn-k) 14%, #fff);
+}
+.arch-attn-cache-entries small {
+  font-size: 12px;
+  font-weight: 400;
+  /* On the tinted entry (not on white): the usual dim grey would fall below 4.5:1 here. */
+  color: #4d4a43;
+}
+
+/* ── ⑤ The cost formula with a button for every factor ──────────────────────────────────────────────────── */
+.arch-attn-levers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arch-attn-lever-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #eee7da;
+  border-radius: 10px;
+  background: #fffefa;
+}
+.arch-attn-lever-line > i {
+  font-style: normal;
+  color: var(--attn-dim);
+}
+.arch-attn-lever-lhs {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 18px;
+}
+.arch-attn-lever-lhs b {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--attn-dim);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.arch-attn-lever {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: 1px solid #cdb88f;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--attn-fg);
+  line-height: 1.3;
+}
+.arch-attn-lever b {
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.arch-attn-lever span {
+  font-size: 12px;
+  color: var(--attn-dim);
+}
+.arch-attn-lever:hover {
+  border-color: var(--attn-accent);
+}
+.arch-attn-lever[aria-pressed='true'] {
+  border-color: var(--attn-accent);
+  background: #fdf5f5;
+  box-shadow: inset 0 0 0 1px var(--attn-accent);
+}
+.arch-attn-lever[aria-pressed='true'] b {
+  color: var(--attn-accent);
+  text-decoration: none;
+}
+.arch-attn-lever-fixed {
+  padding: 4px 8px;
+  font-size: 14px;
+  color: var(--attn-dim);
+}
+.arch-attn-formula-line.is-words {
+  font-size: 17px;
+}
+
+@media (max-width: 700px) {
+  .arch-attn-table.is-steps {
+    --attn-label: 56px;
+  }
+  .arch-attn-kv {
+    font-size: 12px;
+    letter-spacing: -0.03em;
+  }
+  .arch-attn-cache-entries span {
+    min-width: 44px;
+    padding: 2px 4px;
+  }
+  .arch-attn-lever-line {
+    padding: 8px;
+  }
+  .arch-attn-lever {
+    padding: 4px 7px;
+  }
+  .arch-attn-formula-line.is-words {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-attn-lever {
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+  }
+}

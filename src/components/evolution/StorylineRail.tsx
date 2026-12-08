@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { STORY_BEATS, STORY_NOTE } from '../../data/evolutionStoryline'
-import { attentionLabLink } from '../../lib/architectureUrl'
+import { attentionLabLink, evolutionReturn } from '../../lib/architectureUrl'
+import { explainTarget, familyHref } from '../../lib/attention/families'
 import { adjacentBeat, getBeat, resolveBeat } from '../../lib/evolution/storyline'
 import type { ConceptId } from '../../data/architectureTerms'
 import { Concept, Term } from '../architecture/Term'
@@ -20,6 +21,8 @@ interface Props {
  * steps with Prev / Next, and the map highlights that beat's models.
  */
 export default function StorylineRail({ activeId, onChange, selectedModelId, onSelectModel }: Props) {
+  // The tab's current state travels with the "Explain" link, so the family step can return to this exact view.
+  const [params] = useSearchParams()
   const beat = getBeat(activeId)
   const index = beat ? STORY_BEATS.indexOf(beat) : -1
   const resolved = beat ? resolveBeat(beat) : null
@@ -119,9 +122,15 @@ export default function StorylineRail({ activeId, onChange, selectedModelId, onS
               ))}
             </span>
             {beat.lab && (
-              <Link className="arch-evo-lab-link" data-testid="evo-beat-lab" to={attentionLabLink(beat.lab.mechanism, { compare: beat.lab.compare, from: beat.startId })} onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}>
-                Try it in the Attention lab ↗
-              </Link>
+              <span className="arch-evo-beat-links">
+                {/* Primary: the Guide step that explains the mechanism this beat introduces. Secondary: the Lab. */}
+                <Link className="arch-evo-lab-link" data-testid="evo-beat-explain" to={familyHref(explainTarget(beat.lab)!, { from: beat.startId, back: evolutionReturn(params) || undefined })} onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}>
+                  Explain · 讲解 →
+                </Link>
+                <Link className="arch-evo-lab-link is-secondary" data-testid="evo-beat-lab" to={attentionLabLink(beat.lab.mechanism, { compare: beat.lab.compare, from: beat.startId })} onClick={() => window.scrollTo({ top: 0, behavior: 'instant' })}>
+                  Lab ↗
+                </Link>
+              </span>
             )}
             <span className="arch-evo-stepper">
               <button type="button" className="arch-evo-button" data-testid="evo-beat-prev" disabled={index <= 0} onClick={() => onChange(adjacentBeat(beat.id, -1))}>

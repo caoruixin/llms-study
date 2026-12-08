@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import SegmentedTabs from '../components/ui/SegmentedTabs'
 import TransformerDiagram from '../components/TransformerDiagram'
 import ModelEvolution from '../components/ModelEvolution'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ATTENTION_EVOLUTION, ATTENTION_SUMMARY } from '../data/attention'
+import { familyHref } from '../lib/attention/families'
 import { Glossary } from '../components/architecture/Term'
 // The Attention tab is one lazy chunk (Guide | Lab switch + the Guided lesson); the Lab itself is a second lazy chunk inside it.
 const AttentionTab = lazy(() => import('../components/architecture/attention/AttentionTab'))
@@ -97,6 +98,8 @@ export default function ArchitecturePage() {
                   <tr key={a.id} className={i % 2 ? '' : 'bg-panel-2/60'}>
                     <td className="px-4 py-3 font-semibold whitespace-nowrap text-accent">
                       <button onClick={() => openMechanism(a.id)} className="text-left hover:underline">{a.name}<span className="block text-xs font-normal">Open lab ↗</span></button>
+                      {/* The Guide's family step for this mechanism (chapter 3). */}
+                      <Link to={familyHref(a.id)} data-testid="attn-reference-explain" data-mechanism={a.id} className="block text-xs font-normal hover:underline">Explain · 讲解 →</Link>
                     </td>
                     <td className="px-4 py-3 leading-relaxed">{a.mechanism}</td>
                     <td className="px-4 py-3 leading-relaxed text-dim">{a.kvCost}</td>
@@ -111,6 +114,7 @@ export default function ArchitecturePage() {
               <div key={a.id} className="rounded-xl border border-line bg-panel p-4">
                 <div className="font-semibold text-accent">
                   <button onClick={() => openMechanism(a.id)} className="text-left hover:underline">{a.name} <span className="text-xs font-normal">Open lab ↗</span></button>
+                  <Link to={familyHref(a.id)} data-testid="attn-reference-explain" data-mechanism={a.id} className="ml-3 inline-flex min-h-10 items-center text-xs font-normal hover:underline">Explain · 讲解 →</Link>
                 </div>
                 <div className="mt-3 space-y-2">
                   <div>

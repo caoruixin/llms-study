@@ -37,6 +37,10 @@ describe('attention route: Guide or Lab', () => {
     ['lesson beats Lab params', 'tab=attention&lesson=1&mechanism=mla&trace=2&frame=45', 'guide', 'lesson'],
     ['an unknown lesson still means the Guide', 'tab=attention&lesson=9', 'guide', 'lesson'],
     ['an unknown mode falls through to lesson', 'tab=attention&mode=nope&lesson=1', 'guide', 'lesson'],
+    ['a chapter-3 family step with its mechanism', 'tab=attention&lesson=3&step=2&m=gqa&from=llama3-70b', 'guide', 'lesson'],
+    ['the Guide\'s m and n alone are not Lab markers', 'tab=attention&m=gqa&n=3', 'guide', 'default'],
+    ['a lesson wins over a Lab mechanism left in the URL', 'tab=attention&lesson=3&step=5&m=dsa&mechanism=dsa&trace=2&frame=44', 'guide', 'lesson'],
+    ['mode=guide wins over a Lab mechanism even without a lesson', 'tab=attention&mode=guide&m=dsa&mechanism=kda', 'guide', 'mode'],
     // ── Rule 3: existing Lab deep links keep opening the Lab ──
     ['mechanism + trace + frame', 'tab=attention&mechanism=kda&trace=2&frame=45', 'lab', 'lab-param'],
     ['mechanism + compare', 'tab=attention&mechanism=gqa&compare=mla', 'lab', 'lab-param'],
@@ -122,6 +126,10 @@ describe('switching between Guide and Lab', () => {
     ['Guide → Lab from the bare tab writes mode=lab', 'tab=attention', 'lab', 'tab=attention&mode=lab'],
     ['Guide → Lab drops the lesson params', 'tab=attention&lesson=1&step=3&q=2&h=1', 'lab', 'tab=attention&mode=lab'],
     ['Guide → Lab keeps from', 'tab=attention&lesson=1&step=3&from=kimi-k3', 'lab', 'tab=attention&mode=lab&from=kimi-k3'],
+    ['Guide → Lab keeps the way back to the evolution tab', 'tab=attention&back=model%3Dkimi-k3%26beat%3Dfixed-state&lesson=3&step=7&m=kda&from=kimi-k3', 'lab', 'tab=attention&mode=lab&from=kimi-k3&back=model%3Dkimi-k3%26beat%3Dfixed-state'],
+    ['Lab → Guide keeps it too', 'tab=attention&mode=lab&mechanism=kda&trace=2&frame=46&from=kimi-k3&back=model%3Dkimi-k3', 'guide', 'tab=attention&mode=guide&from=kimi-k3&back=model%3Dkimi-k3'],
+    ['Guide → Lab drops the family step\'s m and n', 'tab=attention&lesson=3&step=5&q=6&m=msa&n=4&from=minimax-m3', 'lab', 'tab=attention&mode=lab&from=minimax-m3'],
+    ['Lab → Guide never turns the Lab\'s mechanism into the Guide\'s m', 'tab=attention&mode=lab&mechanism=kda&trace=2&frame=46', 'guide', 'tab=attention&mode=guide'],
     ['Lab → Guide drops every Lab param', 'tab=attention&mode=lab&mechanism=kda&compare=gdn&trace=2&frame=45&view=2d&head=1&head2=2', 'guide', 'tab=attention&mode=guide'],
     ['Lab → Guide keeps from', 'tab=attention&mechanism=csa2&trace=2&frame=7&from=deepseek-v41-flash', 'guide', 'tab=attention&mode=guide&from=deepseek-v41-flash'],
     ['Lab → Guide from the Lab default', 'tab=attention&mode=lab&trace=2&frame=0', 'guide', 'tab=attention&mode=guide'],
@@ -136,6 +144,7 @@ describe('switching between Guide and Lab', () => {
   it('restores the target mode from its remembered params', () => {
     expect(sw('tab=attention&mode=lab&mechanism=kda&trace=2&frame=45', 'guide', 'tab=attention&lesson=1&step=6&q=3')).toBe('tab=attention&mode=guide&lesson=1&step=6&q=3')
     expect(sw('tab=attention&lesson=1&step=6', 'lab', 'tab=attention&mode=lab&mechanism=kda&compare=gdn&trace=2&frame=45&head=2')).toBe('tab=attention&mode=lab&mechanism=kda&compare=gdn&trace=2&frame=45&head=2')
+    expect(sw('tab=attention&mode=lab&mechanism=kda&trace=2&frame=45', 'guide', 'tab=attention&lesson=3&step=5&q=6&m=msa&n=4')).toBe('tab=attention&mode=guide&lesson=3&step=5&q=6&m=msa&n=4')
     // Memory never re-introduces the other mode's params, and `from` comes from the current URL only.
     expect(sw('tab=attention&lesson=1&step=6&from=a', 'lab', 'tab=attention&mechanism=kda&lesson=1&step=2&from=b')).toBe('tab=attention&mode=lab&mechanism=kda&from=a')
   })
@@ -169,11 +178,19 @@ describe('switching between Guide and Lab', () => {
     expect(hasOtherModeParams(q('tab=attention&trace=2&frame=0'), 'guide')).toBe(true)
     expect(hasOtherModeParams(q('tab=attention&lesson=1'), 'guide')).toBe(false)
     expect(hasOtherModeParams(q('tab=attention&mechanism=kda&q=2'), 'lab')).toBe(true)
+    // The Guide's own mechanism / number params are stripped from a Lab URL, and the Lab's from a Guide URL.
+    expect(withoutOtherMode(q('tab=attention&mode=lab&mechanism=kda&m=gdn&n=3'), 'lab').toString()).toBe('tab=attention&mode=lab&mechanism=kda')
+    expect(withoutOtherMode(q('tab=attention&lesson=3&step=7&m=kda&mechanism=kda&trace=2&frame=46&from=kimi-k3'), 'guide').toString()).toBe('tab=attention&lesson=3&step=7&m=kda&from=kimi-k3')
+    expect(hasOtherModeParams(q('tab=attention&mode=lab&m=gdn'), 'lab')).toBe(true)
+    expect(hasOtherModeParams(q('tab=attention&lesson=3&step=7&m=kda&n=2'), 'guide')).toBe(false)
   })
 
   it('owns exactly the attention tab\'s params, in the order paramsForTab keeps them', () => {
-    expect(['mode', ...GUIDE_PARAMS, ...LAB_PARAMS, 'from']).toEqual([...TAB_PARAMS.attention])
-    for (const query of ['tab=attention&mode=lab&mechanism=kda&compare=gdn&trace=2&frame=45&view=2d&head=1&head2=2&from=a', 'tab=attention&mode=guide&lesson=1&step=3&q=2&h=1&from=a']) {
+    // `from` and `back` are context: owned by neither mode, kept by both.
+    expect(['mode', ...GUIDE_PARAMS, ...LAB_PARAMS, 'from', 'back']).toEqual([...TAB_PARAMS.attention])
+    expect([...GUIDE_PARAMS]).toEqual(['lesson', 'step', 'q', 'h', 'm', 'n'])
+    expect(GUIDE_PARAMS.filter(key => (LAB_PARAMS as readonly string[]).includes(key))).toEqual([])
+    for (const query of ['tab=attention&mode=lab&mechanism=kda&compare=gdn&trace=2&frame=45&view=2d&head=1&head2=2&from=a', 'tab=attention&mode=guide&lesson=1&step=3&q=2&h=1&from=a', 'tab=attention&mode=guide&lesson=3&step=5&q=2&h=1&m=msa&n=4&from=a']) {
       const mode = resolveAttentionRoute(q(query)).mode
       const switched = switchMode(q(query), mode)
       expect(switched.toString()).toBe(query)
@@ -200,10 +217,21 @@ describe('link builders', () => {
     expect(guideHref({ step: 3 })).toBe('/architecture?tab=attention&lesson=1&step=3')
     expect(guideHref({ lesson: 1, step: 7, q: 5, h: 2, from: 'kimi-k3' })).toBe('/architecture?tab=attention&lesson=1&step=7&q=5&h=2&from=kimi-k3')
     expect(route(queryOf(guideHref({ step: 3 })))).toEqual({ mode: 'guide', reason: 'lesson', explicit: false })
+    // A chapter-3 family step: the mechanism travels as `m`, never as the Lab's `mechanism`.
+    expect(guideHref({ lesson: 3, step: 5, m: 'msa', n: 4, from: 'minimax-m3' })).toBe('/architecture?tab=attention&lesson=3&step=5&m=msa&n=4&from=minimax-m3')
+    expect(guideHref({ lesson: 3, step: 2, m: 'gqa' })).not.toContain('mechanism=')
+    expect(route(queryOf(guideHref({ lesson: 3, step: 2, m: 'gqa', from: 'llama3-70b' })))).toEqual({ mode: 'guide', reason: 'lesson', explicit: false })
+    // The evolution state to return to rides along as one encoded param, after `from`.
+    expect(guideHref({ lesson: 3, step: 3, m: 'mla', from: 'deepseek-v3', back: 'model=deepseek-v3&evo=map&beat=kv-compress' })).toBe('/architecture?tab=attention&lesson=3&step=3&m=mla&from=deepseek-v3&back=model%3Ddeepseek-v3%26evo%3Dmap%26beat%3Dkv-compress')
+    expect(q(queryOf(guideHref({ lesson: 3, step: 3, back: 'model=a&beat=b' }))).get('back')).toBe('model=a&beat=b')
+    expect(labHref('mla', { frame: 45, from: 'deepseek-v3', back: 'model=deepseek-v3' })).toBe('/architecture?tab=attention&mode=lab&mechanism=mla&trace=2&frame=45&from=deepseek-v3&back=model%3Ddeepseek-v3')
+    // `back` holds evolution params such as `model=…`; they are a value, never params of the attention URL itself.
+    expect(q(queryOf(guideHref({ lesson: 3, step: 3, back: 'model=a&mechanism=kda&mode=lab' }))).has('model')).toBe(false)
+    expect(route(queryOf(guideHref({ lesson: 3, step: 3, back: 'model=a&mechanism=kda&mode=lab' }))).mode).toBe('guide')
   })
 
   it('builders write their params in tab order', () => {
-    for (const href of [labHref('kda', { compare: 'gdn', frame: 45, view: '2d', head: 1, head2: 2, from: 'a' }), guideHref({ step: 3, q: 2, h: 1, from: 'a' })]) {
+    for (const href of [labHref('kda', { compare: 'gdn', frame: 45, view: '2d', head: 1, head2: 2, from: 'a' }), guideHref({ step: 3, q: 2, h: 1, from: 'a' }), guideHref({ lesson: 3, step: 5, q: 2, h: 1, m: 'msa', n: 4, from: 'a', back: 'model=a&evo=list' }), labHref('kda', { frame: 46, from: 'a', back: 'model=a' })]) {
       const params = q(queryOf(href))
       expect(paramsForTab(params, 'attention').toString()).toBe(params.toString())
     }

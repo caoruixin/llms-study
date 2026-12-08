@@ -105,10 +105,12 @@ export function litTerms(focus: readonly FormulaPart[]): string[] {
 interface Props {
   /** The formula parts of the current step. */
   focus: readonly FormulaPart[]
+  /** Shown instead of the list of lit terms when a step lights nothing (it is about something outside the formula). */
+  emptyNote?: string
 }
 
 /** The whole attention formula, with this step's terms lit and the rest dimmed. */
-export default function LessonFormula({ focus }: Props) {
+export default function LessonFormula({ focus, emptyNote }: Props) {
   const lit = litTerms(focus)
   return (
     <div className="arch-attn-formula-strip" data-testid="attn-formula-strip" data-focus={focus.join(' ')}>
@@ -116,7 +118,7 @@ export default function LessonFormula({ focus }: Props) {
       <Line nodes={MULTIHEAD_LINE} focus={focus} spoken={SPOKEN_MULTIHEAD} testId="attn-formula-multihead" />
       <p className="arch-attn-formula-caption" data-testid="attn-formula-lit">
         <b>This step · 这一步：</b>
-        {lit.join(' · ')}
+        {lit.length ? lit.join(' · ') : emptyNote ?? '—'}
       </p>
     </div>
   )

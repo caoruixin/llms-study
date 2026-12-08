@@ -12,9 +12,12 @@ export const TAB_PARAMS: Record<ArchitectureTab, readonly string[]> = {
   // `cmp`: the comparison sheet is open; `beat`: the active storyline beat; `vendor` / `feature`: list filters.
   evolution: ['model', 'models', 'evo', 'cmp', 'beat', 'vendor', 'feature'],
   // `mode`: guide | lab (see src/lib/attention/routeState.ts for how a URL without it is resolved).
-  // Guide: `lesson` (chapter), `step`, `q` (query token), `h` (head). Lab: `mechanism` … `head2`.
+  // Guide: `lesson` (chapter), `step`, `q` (query token), `h` (head), `m` (mechanism selected in a chapter-3 family
+  // step), `n` (the step's own number: prompt length, window size, top-k). Lab: `mechanism` … `head2`.
   // `from`: the catalog profile a mechanism link was opened from (context only; it does not open a card).
-  attention: ['mode', 'lesson', 'step', 'q', 'h', 'mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from'],
+  // `back`: the evolution tab's own query at the moment such a link was followed (see `evolutionReturn`), so the
+  // "← Back to <model>" link of a family step returns to exactly that state — and still does after a reload.
+  attention: ['mode', 'lesson', 'step', 'q', 'h', 'm', 'n', 'mechanism', 'compare', 'trace', 'frame', 'view', 'head', 'head2', 'from', 'back'],
   pricing: [],
 }
 
@@ -118,6 +121,28 @@ export function evolutionParams(state: EvolutionState): URLSearchParams {
 /** Router path (inside the HashRouter) for an evolution state. */
 export function evolutionLink(state: Partial<EvolutionState> = {}): string {
   return `/architecture?${evolutionParams({ ...DEFAULT_EVOLUTION_STATE, ...state }).toString()}`
+}
+
+/**
+ * The evolution tab's own state in a URL, as a query string without `tab` (`model=…&evo=list&beat=…`): what a link
+ * out of the evolution tab carries in its `back` param. Empty when the tab is in its default state. Only the params
+ * the evolution tab owns are copied, in the tab's canonical order.
+ */
+export function evolutionReturn(params: URLSearchParams): string {
+  const own = paramsForTab(params, 'evolution')
+  own.delete('tab')
+  return own.toString()
+}
+
+/**
+ * Router path back into the evolution tab from a link that carried `back`: the exact state the reader left. Only
+ * evolution-owned params are honoured (anything else in `back` is dropped; the tab itself ignores unknown ids).
+ * Without a carried state — a hand-written link with only `from` — it opens that model's dossier, or the bare tab.
+ */
+export function evolutionReturnLink(back: string | null | undefined, modelId?: string | null): string {
+  const carried = back ? paramsForTab(new URLSearchParams(back), 'evolution') : null
+  if (carried && [...carried.keys()].length > 1) return `/architecture?${carried.toString()}`
+  return evolutionLink(modelId ? { model: modelId } : {})
 }
 
 /**

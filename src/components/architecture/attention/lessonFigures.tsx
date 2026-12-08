@@ -1,12 +1,15 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { LESSON_CLOSING, LESSON_GUESS, LESSON_STEP_COPY, LESSON_TOKEN_NOTES } from '../../../data/attentionLesson'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { LESSON_CLOSING, LESSON_GUESS, LESSON_STEP_COPY, LESSON_TOKEN_NOTES, type LessonText } from '../../../data/attentionLesson'
 import { argmax, dotTerms, formatNumber, formatOperand, formatTrimmed, formatVector, projectTerms, type Lesson, type LessonHead } from '../../../lib/attention/lesson'
-import { LESSON_STEP_IDS, type LessonStepId } from '../../../lib/attention/lessonSteps'
+import type { MechanismId } from '../../../data/architectureTypes'
+import { LESSON_STEP_IDS, type LessonState, type LessonStepId, type LessonStepModel } from '../../../lib/attention/lessonSteps'
+import { Concept } from '../Term'
 import type { LessonRole } from './LessonFormula'
 
 // The seven figures of chapter 1. Each one is built from the lesson's numbers (never from copy), and each ends
 // with its "Try it" block. Layout: a table whose columns are the six tokens, so every step lines up the same way
 // and every number is real text. The header tokens are buttons in every step: click one to make it the query.
+// The shared pieces (table, token header, cells, Try it) are exported for chapters 2 and 3 (lessonFigures2 / 3).
 
 export interface FigureProps {
   lesson: Lesson
@@ -15,12 +18,39 @@ export interface FigureProps {
   onQuery: (t: number) => void
 }
 
-type CellRole = LessonRole | 'x'
-const quote = (token: string) => `「${token}」`
+/** The three lazily loaded parts of a step of chapters 2 and 3; the frame (GuidedLesson) places them. */
+export type ChapterPart = 'explain' | 'formula' | 'figure'
+export interface ChapterPartProps {
+  part: ChapterPart
+  lesson: Lesson
+  state: LessonState
+  step: LessonStepModel
+  onQuery: (t: number) => void
+  /** Sets the step's own number (`n`): prompt length, window size, top-k. */
+  onNumber: (n: number) => void
+  /** Selects a mechanism inside a family step (`m`). */
+  onMechanism: (id: MechanismId) => void
+  /** The `from` of the URL (a catalog model id the reader came from), or null. */
+  from: string | null
+  /** The `back` of the URL (the evolution tab's state to return to), or null. Passed along by links inside the lesson. */
+  back: string | null
+}
+
+export type CellRole = LessonRole | 'x'
+export const quote = (token: string) => `「${token}」`
+
+/** Lesson copy with its marked concepts turned into popover buttons. */
+export function RichText({ text }: { text: LessonText }) {
+  return (
+    <>
+      {text.map((part, index) => (typeof part === 'string' ? <span key={index}>{part}</span> : <Concept key={index} id={part.concept}>{part.text}</Concept>))}
+    </>
+  )
+}
 
 // ── Shared pieces ──────────────────────────────────────────────────────────────────────────────────────────────
 
-function FigureTable({ testId, label, children, variant }: { testId: string; label: string; children: ReactNode; variant?: 'score' | 'heads' }) {
+export function FigureTable({ testId, label, children, variant }: { testId: string; label: string; children: ReactNode; variant?: 'score' | 'heads' | 'steps' }) {
   return (
     <table className={variant ? `arch-attn-table is-${variant}` : 'arch-attn-table'} data-testid={testId} aria-label={label}>
       {children}
@@ -29,7 +59,7 @@ function FigureTable({ testId, label, children, variant }: { testId: string; lab
 }
 
 /** The header row: one button per token. Clicking a token makes it the query in every step. */
-function TokenHeader({ lesson, t, onQuery, corner, extra, maskFuture = false }: FigureProps & { corner: ReactNode; extra?: ReactNode; maskFuture?: boolean }) {
+export function TokenHeader({ lesson, t, onQuery, corner, extra, maskFuture = false, current = 'Query' }: FigureProps & { corner: ReactNode; extra?: ReactNode; maskFuture?: boolean; current?: string }) {
   return (
     <tr>
       <th scope="col" className="arch-attn-corner">{corner}</th>
@@ -43,12 +73,12 @@ function TokenHeader({ lesson, t, onQuery, corner, extra, maskFuture = false }: 
             data-token={j + 1}
             data-future={maskFuture && j > t ? 'true' : undefined}
             aria-pressed={j === t}
-            aria-label={`t${j + 1} ${token}${j === t ? ' · query token' : ' · make this the query token'}`}
+            aria-label={`t${j + 1} ${token}${j === t ? ` · ${current.toLowerCase()} token` : ` · make this the ${current.toLowerCase()} token`}`}
             onClick={() => onQuery(j)}
           >
             <small>t{j + 1}</small>
             <span>{token}</span>
-            <em>{j === t ? 'Query' : ' '}</em>
+            <em>{j === t ? current : ' '}</em>
           </button>
         </th>
       ))}
@@ -66,7 +96,7 @@ function DimHead({ lesson, d }: { lesson: Lesson; d: number }) {
   )
 }
 
-function RowHead({ role, label, sub }: { role?: CellRole; label: ReactNode; sub?: ReactNode }) {
+export function RowHead({ role, label, sub }: { role?: CellRole; label: ReactNode; sub?: ReactNode }) {
   return (
     <th scope="row" className="arch-attn-rowhead" data-role={role}>
       <span className="arch-attn-dim-en">{label}</span>
@@ -76,7 +106,7 @@ function RowHead({ role, label, sub }: { role?: CellRole; label: ReactNode; sub?
 }
 
 /** A number in a tinted cell. The tint follows |value|; the sign is in the text, never in the colour. */
-function Cell({ value, role, text, max = 1, mark, name }: { value: number; role: CellRole; text?: string; max?: number; mark?: 'query' | 'selected' | 'peak'; name?: string }) {
+export function Cell({ value, role, text, max = 1, mark, name }: { value: number; role: CellRole; text?: string; max?: number; mark?: 'query' | 'selected' | 'peak'; name?: string }) {
   const heat = Number.isFinite(value) ? Math.min(1, Math.abs(value) / max) : 0
   return (
     <td className="arch-attn-cell" data-role={role} data-value={value} data-mark={mark} data-name={name} style={{ '--attn-heat': heat } as CSSProperties}>
@@ -85,7 +115,61 @@ function Cell({ value, role, text, max = 1, mark, name }: { value: number; role:
   )
 }
 
-function TryIt({ instruction, children }: { instruction: string; children?: ReactNode }) {
+/**
+ * A number that lives in the URL but must follow the hand at once. The URL is committed inside a router transition,
+ * so a control bound straight to it reads a stale value when keys arrive faster than the commits (a held arrow key
+ * on a slider skipped values). The control shows `local`; a URL value that differs from it is adopted immediately
+ * when the reader is not in the middle of a burst, and re-checked once the burst is over otherwise.
+ */
+export function useEagerNumber(value: number, commit: (next: number) => void): [number, (next: number) => void] {
+  const [local, setLocal] = useState(value)
+  const latest = useRef(value)
+  latest.current = value
+  const quietUntil = useRef(0)
+  useEffect(() => {
+    if (value === local) return
+    const wait = quietUntil.current - performance.now()
+    if (wait <= 0) { setLocal(value); return }
+    const id = setTimeout(() => setLocal(latest.current), wait)
+    return () => clearTimeout(id)
+  }, [value, local])
+  const set = (next: number) => {
+    quietUntil.current = performance.now() + 300
+    setLocal(next)
+    commit(next)
+  }
+  return [local, set]
+}
+
+/**
+ * A button that steps a value and reaches the end of its range. It is marked `aria-disabled` rather than `disabled`:
+ * a button that disables itself while it has focus drops keyboard focus to <body>, and the next arrow key would then
+ * move the lesson. At the end of the range it stays focusable and does nothing.
+ */
+export function StepperButton({ atEnd, onStep, testId, children }: { atEnd: boolean; onStep: () => void; testId: string; children: ReactNode }) {
+  return (
+    <button type="button" className="arch-attn-button" data-testid={testId} aria-disabled={atEnd ? 'true' : undefined} onClick={() => { if (!atEnd) onStep() }}>
+      {children}
+    </button>
+  )
+}
+
+/** Earlier / Later: moves the current token one position. Used by the mask step of chapter 1 and by chapter 2. */
+export function TokenStepper({ t, last, onQuery, prefix }: { t: number; last: number; onQuery: (t: number) => void; prefix: string }) {
+  const [position, setPosition] = useEagerNumber(t, onQuery)
+  return (
+    <div className="arch-attn-choices">
+      <StepperButton testId={`${prefix}-earlier`} atEnd={position <= 0} onStep={() => setPosition(position - 1)}>
+        ← Earlier · 往前
+      </StepperButton>
+      <StepperButton testId={`${prefix}-later`} atEnd={position >= last} onStep={() => setPosition(position + 1)}>
+        Later · 往后 →
+      </StepperButton>
+    </div>
+  )
+}
+
+export function TryIt({ instruction, children }: { instruction: string; children?: ReactNode }) {
   return (
     <div className="arch-attn-try" data-testid="attn-try">
       <p className="arch-attn-try-head">
@@ -417,7 +501,7 @@ export function StepScore({ lesson, t, onQuery, guess, onGuess }: FigureProps & 
 
 // ── ④ Causal mask ──────────────────────────────────────────────────────────────────────────────────────────────
 
-function MaskedCell({ name }: { name?: string }) {
+export function MaskedCell({ name }: { name?: string }) {
   return (
     <td className="arch-attn-cell is-masked" data-role="mask" data-value="-Infinity" data-name={name}>
       −∞<small>not yet seen<br />还没出现</small>
@@ -474,14 +558,7 @@ export function StepMask({ lesson, t, onQuery }: FigureProps) {
       </div>
 
       <TryIt instruction={LESSON_STEP_COPY.mask.tryIt}>
-        <div className="arch-attn-choices">
-          <button type="button" className="arch-attn-button" data-testid="attn-mask-earlier" disabled={t === 0} onClick={() => onQuery(t - 1)}>
-            ← Earlier · 往前
-          </button>
-          <button type="button" className="arch-attn-button" data-testid="attn-mask-later" disabled={t === last} onClick={() => onQuery(t + 1)}>
-            Later · 往后 →
-          </button>
-        </div>
+        <TokenStepper t={t} last={last} onQuery={onQuery} prefix="attn-mask" />
         <p className="arch-attn-result" data-testid="attn-mask-summary" data-visible={t + 1} data-blocked={blocked.length}>
           <b>
             {quote(tokens[t])} sees {t + 1} of {tokens.length}
