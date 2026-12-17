@@ -36,7 +36,7 @@ import { getRepos } from '../../lib/paper/repo/repos'
 import { bootstrapSyncEngine, fetchRemoteFileToLocal, getSyncEngine } from '../../lib/paper/sync/syncEngine'
 import { useAuthStore } from '../../lib/auth/authStore'
 import { MQ, useMediaQuery } from '../../lib/useMediaQuery'
-import { DEEPSEEK_V4_PRO } from '../../data/paperPolicy'
+import { DEEPSEEK_FLASH } from '../../data/paperPolicy'
 import { captureHighlightRanges } from '../../lib/paper/highlight/selectionOffsets'
 import { useHighlights } from '../../lib/paper/highlight/useHighlights'
 import { estimateTranslationCost } from '../../lib/paper/translate/translateBatch'
@@ -195,7 +195,7 @@ function CostNotice({ estimate, onDismiss }: { estimate: number; onDismiss: () =
     <div className="pointer-events-auto mx-auto flex w-full max-w-3xl items-start gap-2 rounded-lg border border-accent/30 bg-panel px-3 py-2 text-xs text-dim shadow-sm">
       <span className="min-w-0 flex-1">
         全文翻译按阅读位置逐段进行，整篇约 {formatUsd(estimate)}
-        （deepseek-v4-pro 估算）；已译段落本地缓存复用，不重复计费。
+        （{DEEPSEEK_FLASH.model} 估算）；已译段落本地缓存复用，不重复计费。
       </span>
       <button type="button" onClick={onDismiss} className="shrink-0 text-accent transition-colors hover:underline">
         知道了
@@ -452,7 +452,7 @@ export default function PaperWorkbenchPage() {
     if (!paper || paper.id !== paperId) return
     let alive = true
     void copilotRepo
-      .getBrief(paper.id, briefCacheKey(paper.sha256, DEEPSEEK_V4_PRO.provider, DEEPSEEK_V4_PRO.model))
+      .getBrief(paper.id, briefCacheKey(paper.sha256, DEEPSEEK_FLASH.provider, DEEPSEEK_FLASH.model))
       .then((row) => {
         if (alive && row) setBriefData({ paperId: paper.id, data: row.data as BriefData })
       })
@@ -774,7 +774,7 @@ export default function PaperWorkbenchPage() {
     // 文本视图靠浏览器原生 overflow-anchor；其余场合（WebKit 的文本视图）保持文档顺序，别让位移挪到读一半才跳
     aheadFirst: (mode === 'original' && (isSnapshot || pdfInPlace)) || hasNativeScrollAnchoring,
   })
-  const translationEstimate = useMemo(() => estimateTranslationCost(blocks, DEEPSEEK_V4_PRO.pricing), [blocks])
+  const translationEstimate = useMemo(() => estimateTranslationCost(blocks, DEEPSEEK_FLASH.pricing), [blocks])
 
   useEffect(() => {
     if (mode !== 'text' || !blocks.length || !paperId) return

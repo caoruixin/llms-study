@@ -110,7 +110,7 @@ describe('modelGateway · streamPaperChat', () => {
     expect(r.inputTokens).toBe(1000)
     expect(r.outputTokens).toBe(100)
     expect(r.estimated).toBe(false)
-    expect(r.cost).toBeCloseTo((1000 / 1e6) * 0.435 + (100 / 1e6) * 0.87, 10)
+    expect(r.cost).toBeCloseTo((1000 / 1e6) * 0.3 + (100 / 1e6) * 1.2, 10)
     expect(gw.usage).toHaveLength(1)
     expect(gw.usage[0].status).toBe('ok')
     expect(Object.keys(gw.usage[0])).not.toContain('text')
@@ -362,7 +362,7 @@ describe('modelGateway · completePaperJson（修复阶梯）', () => {
     stubFetch((_c, i) => (i === 0 ? badJson : goodJson))
     const gw = makeGateway()
     const r = await gw.gateway.completePaperJson(jsonReq())
-    const oneCall = (10 / 1e6) * 0.435 + (5 / 1e6) * 0.87
+    const oneCall = (10 / 1e6) * 0.3 + (5 / 1e6) * 1.2
     expect(r.cost).toBeCloseTo(oneCall * 2, 10)
     expect(r.inputTokens).toBe(20)
   })

@@ -284,9 +284,9 @@ describe('createTurnRunner · 编排', () => {
     const { deps } = makeDeps([{ reply: 'ok' }], {
       confirmCost: async () => false,
     })
-    // 大输入把预估成本推过 $0.02 阈值（>46K tokens 输入）
+    // 大输入把预估成本推过 $0.02 阈值（deepseek-flash 价下 >61K tokens 输入）
     const outcome = await createTurnRunner(deps).run(
-      { ...baseReq, spec: { ...PAPER_TASKS.chat, inputBudgetTokens: 200_000 }, context: { history: [{ role: 'user', content: 'h'.repeat(150_000) }, { role: 'assistant', content: 'a' }] } },
+      { ...baseReq, spec: { ...PAPER_TASKS.chat, inputBudgetTokens: 200_000 }, context: { history: [{ role: 'user', content: 'h'.repeat(240_000) }, { role: 'assistant', content: 'a' }] } },
       () => {},
     )
     expect(outcome!.state.phase).toBe('error')

@@ -25,7 +25,7 @@ export const QUESTIONS: Question[] = [
       '计费单位是每百万 token（$/MTok 或 元/MTok），能报出主流模型的量级',
     ],
     niceToHave: [
-      '各家实现差异：显式开启（Anthropic cache write/read 两档价）vs 自动隐式命中（DeepSeek/Kimi）',
+      '各家实现差异：显式开启（Anthropic cache write/read 两档价）vs 自动隐式命中（DeepSeek 无写入费；Kimi K3 系列 / OpenAI 自动命中但写入另计）',
       '长上下文分档计价（超过某阈值输入涨价）',
       'Batch API 折扣（约五折、异步 SLA）与缓存可叠加',
     ],
@@ -33,7 +33,7 @@ export const QUESTIONS: Question[] = [
     referenceNotes: `主线：计费差异根源在算力占用——输入（prefill）可高度并行、输出（decode）逐 token 生成占 GPU 时间长得多，所以输出贵；缓存命中省的是重复前缀的 prefill 算力，对高频固定 prompt 场景是最大的成本杠杆之一。
 ① 为什么输出贵：prefill 一次矩阵乘并行处理全部输入 token（算力瓶颈）；decode 每个 token 都要完整过一遍模型、读全部权重与 KV cache（带宽瓶颈），GPU 占用时间长得多——所以输出单价通常是输入的 3~5 倍。
 ② 缓存命中是什么：重复前缀的 KV cache 复用，跳过这部分 prefill 计算，命中价可低至输入价的 1/10 量级；只对「前缀完全一致」的部分生效（系统 prompt、few-shot、文档头部），不是"相同问题返回相同答案"的结果缓存。
-③ 计费单位与量级：按每百万 token 计（$/MTok 或 元/MTok），要能报出主流模型量级；各家实现有差异——显式开启（Anthropic cache write/read 两档价）vs 自动隐式命中（DeepSeek/Kimi），另有长上下文分档涨价、Batch API 约五折（异步 SLA）可与缓存叠加。
+③ 计费单位与量级：按每百万 token 计（$/MTok 或 元/MTok），要能报出主流模型量级；各家实现有差异——显式开启（Anthropic cache write/read 两档价）vs 自动隐式命中（DeepSeek 无写入费；Kimi K3 系列 / OpenAI 自动命中但写入另计），另有长上下文分档涨价、Batch API 约五折（异步 SLA）可与缓存叠加。
 ④ 追问口算：3000 token 系统 prompt × 50 万次/天，命中率 90%+ 时输入侧这部分成本近似打 1 折——高频固定 prompt 的客服/工具类场景吃红利最大。`,
   },
   {
@@ -538,9 +538,9 @@ export const QUESTIONS: Question[] = [
     prompt:
       '上下文缓存的两种实现模式（显式 vs 隐式/自动）分别怎么工作？什么情况下开缓存反而更贵？',
     mustCover: [
-      '显式模式（Anthropic/Qwen 显式缓存）：调用方标记缓存断点，写入收费（1.25×~2×），读取约 0.1×，可控 TTL',
-      '隐式/自动模式（DeepSeek/Kimi/OpenAI）：服务端自动检测重复前缀，无写入费，直接享命中价',
-      '反而更贵的场景：显式模式下前缀复用率低（写入 1.25×~2× 的成本 > 命中节省）；Gemini 还有按小时的缓存存储费，长挂短用会亏',
+      '显式模式（Anthropic/Qwen 显式缓存）：调用方标记缓存断点，写入收费（1.25×~2×），读取 0.025×~0.1×（各家已分化，以价目表为准），可控 TTL',
+      '隐式/自动模式（DeepSeek/Kimi/OpenAI）：服务端自动检测重复前缀，直接享命中价；DeepSeek 无写入费，Kimi K3 系列与 OpenAI 的缓存写入另计',
+      '反而更贵的场景：前缀复用率低（写入溢价 > 命中节省）；Gemini 3.x 的显式缓存还有按小时的存储费，长挂短用会亏（Gemini 4 Carbon 只有隐式缓存、无存储费）',
       '成本判断公式：命中次数 × 节省 > 写入溢价 + 存储费才划算',
     ],
     niceToHave: [
@@ -550,9 +550,9 @@ export const QUESTIONS: Question[] = [
     ],
     redFlags: ['不知道显式模式有写入溢价', '认为缓存永远省钱'],
     referenceNotes: `主线：两种模式按「谁来管缓存」区分——显式是调用方标记断点、写入付溢价，隐式是服务端自动检测重复前缀；「要不要开缓存」量化成一道不等式：命中次数 × 节省 > 写入溢价 + 存储费才划算。
-① 显式模式（Anthropic/Qwen 显式缓存）：调用方标记缓存断点，写入收费 1.25×~2×，读取约 0.1×，TTL 可控；Anthropic 还有最短可缓存前缀限制（新模型 512 token）。
-② 隐式/自动模式（DeepSeek/Kimi/OpenAI）：服务端自动检测重复前缀，无写入费，直接享命中价，零改造成本。
-③ 什么时候反而更贵：显式模式下前缀复用率低——写入 1.25×~2× 的成本 > 命中节省；Gemini 还有按小时的缓存存储费，长挂短用会亏。判断公式：命中次数 × 节省 > 写入溢价 + 存储费。
+① 显式模式（Anthropic/Qwen 显式缓存）：调用方标记缓存断点，写入收费 1.25×~2×，读取 0.025×~0.1×（各家已分化，以价目表为准），TTL 可控；Anthropic 还有最短可缓存前缀限制（新模型 512 token）。
+② 隐式/自动模式（DeepSeek/Kimi/OpenAI）：服务端自动检测重复前缀，直接享命中价，零改造成本；DeepSeek 无写入费，Kimi K3 系列与 OpenAI 的缓存写入另计。
+③ 什么时候反而更贵：前缀复用率低——写入溢价 > 命中节省；Gemini 3.x 的显式缓存还有按小时的存储费，长挂短用会亏（Gemini 4 Carbon 只有隐式缓存、无存储费）。判断公式：命中次数 × 节省 > 写入溢价 + 存储费。
 ④ 命中率工程：缓存只对「前缀完全一致」生效（一个字符不同即失效），prompt 结构要稳定部分前置、动态内容后置——这是命中率的决定因素，说明你不只懂计费表、还懂帮客户改造应用吃到红利。
 ⑤ 高复用场景点名：Agent 多轮循环天然高复用，几乎总是该开缓存的场景。`,
   },

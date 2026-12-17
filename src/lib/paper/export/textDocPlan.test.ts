@@ -176,7 +176,7 @@ describe('buildTextDocChunks', () => {
     const ops = chunks[0].lines.flatMap((l) => l.render(100))
     const ts = texts(ops)
     expect(ts[0]).toMatchObject({ text: 'A Study', size: 18, bold: true })
-    expect(ts.map((t) => t.text).join('')).toContain('study.docx · 3 页 · 10 段 · 导出于 2026-10-08 · 中英对照 · 译文为 deepseek-v4-pro 机器翻译')
+    expect(ts.map((t) => t.text).join('')).toContain('study.docx · 3 页 · 10 段 · 导出于 2026-10-08 · 中英对照 · 译文为 deepseek-flash 机器翻译')
     expect(ops.some((o) => o.kind === 'line')).toBe(true)
     expect(chunks[0].keepWithNext).toBe(true)
   })

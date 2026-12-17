@@ -12,7 +12,7 @@ describe('buildChatBody · DeepSeek 契约（逐字段）', () => {
   it('普通问答（chat）：thinking 显式 disabled + stream_options + max_tokens + temperature', () => {
     const body = buildChatBody(PAPER_TASKS.chat, messages, true)
     expect(body).toEqual({
-      model: 'deepseek-v4-pro',
+      model: 'deepseek-flash',
       messages: [
         { role: 'system', content: 'sys' },
         { role: 'user', content: '问题' },

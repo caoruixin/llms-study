@@ -49,6 +49,13 @@
 > `/inference` 成本状态口径：`systemTps` 是“每容量单元的系统输出 TPS”，`hourlyCost` 是当前 `gpuCount` 对应的整集群时成本。
 > 场景的模型/GPU/量化/batch/ISL/OSL/容量单元变化会使旧 TPS 指纹失效；API 与自建比较统一使用“每百万输出 token”。
 
+> 价目表刷新（`src/data/pricing.ts`，最近一次 2026-12-08）：每个数字只取厂商自己的定价页／模型页，当天抓取；新闻、聚合站只能当线索。
+> 读不到官方页的行保留原值和原 `asOf`，不猜、不换算币种、不沿用上一代的数字。逐行核对后更新 `PRICING_VERIFIED_ON`，
+> 用 `// YYYY-MM-DD 替换：…` 注释记下换代，重算 `PRICING_NOTES` 里的每个数字和倍数，并一起改引用这些行的 `cases.ts`、`agent.ts` 及其测试。
+> 读页面的办法：OpenAI（页面 URL 后加 `.md` 可拿到含长上下文档的全表）、DeepSeek、Anthropic 用普通 HTTP 即可；
+> Google（已跳到 `aistudio.google.com/docs/pricing`）、智谱两站、QwenCloud、Kimi、MiniMax、Mistral 是 JS 渲染，
+> 用本机 Chrome `--headless --virtual-time-budget=15000 --dump-dom <url>` 后去标签再读；页签里的档位（如 Gemini 的 Batch）要用 Playwright 点开才进 DOM。
+
 ## 演练 ①：新增一个模型（例：Qwen4-35B-A3B 发布了）
 
 模型有两个互相独立的入口，先确定要加到哪一个：

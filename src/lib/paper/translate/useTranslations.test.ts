@@ -196,7 +196,7 @@ describe('createTranslationScheduler', () => {
       blockId: 'p1:6',
       targetLang: 'zh',
       promptVersion: TRANSLATE_PROMPT_VERSION,
-      model: 'deepseek-v4-pro',
+      model: 'deepseek-flash',
       srcHash: srcHash(blocks[6].text),
     })
   })

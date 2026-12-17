@@ -27,7 +27,9 @@ export const PROVIDERS: ProviderPreset[] = [
     label: '智谱 GLM',
     proxyPrefix: '/api/zhipu',
     chatPath: '/api/paas/v4/chat/completions',
-    defaultModel: 'glm-5.3', // 与 src/data/pricing.ts 现有条目对齐（2026-08-29 随 GLM-5.3 发布同步）
+    // 2026-12-08：pricing.ts 的智谱行已换成 glm-5.4，这里暂不跟（默认模型会直接进用户的真实调用，
+    // 而 zhipu 档的请求参数对 GLM-5.4 没有实测依据——官方文档称 5.4 的 thinking.type 只支持 enabled）。glm-5.3 官方仍在售。
+    defaultModel: 'glm-5.3',
     supportsJsonMode: false,
   },
   {
@@ -35,9 +37,9 @@ export const PROVIDERS: ProviderPreset[] = [
     label: 'DeepSeek',
     proxyPrefix: '/api/deepseek',
     chatPath: '/chat/completions',
-    // v4-pro：与论文陪读（src/data/paperPolicy.ts）拉齐的质量档（1.6T/49B 激活 vs Flash 284B/13B）。
-    // 换档不牺牲延迟——通用链路已在 llmClient 里显式关思考，端到端反而比「flash + 默认思考」快一个量级。
-    defaultModel: 'deepseek-v4-pro',
+    // 2026-12-16：v4-pro → deepseek-flash（官方新模型名，现指向 V4.1-Flash-1017；高峰价 $0.30/$1.20 vs Pro $1.32/$3.96），
+    // 与论文陪读（src/data/paperPolicy.ts）拉齐。通用链路已在 llmClient 里显式关思考，两档请求参数一致。
+    defaultModel: 'deepseek-flash',
     supportsJsonMode: true,
   },
   {
@@ -45,7 +47,10 @@ export const PROVIDERS: ProviderPreset[] = [
     label: 'OpenAI 兼容端点',
     proxyPrefix: '/api/openai-compat',
     chatPath: '/v1/chat/completions',
-    defaultModel: 'gpt-5.6-terra', // 与 src/data/pricing.ts 现有条目对齐
+    // 2026-12-08：pricing.ts 的 OpenAI 行已换成 GPT-6 系列，这里暂不跟（默认模型会直接进用户的真实调用；
+    // 官方文档称 gpt-6.1-terra 的工具调用需走 Responses API、gpt-6.2-sol 拒绝 reasoning effort=none，本端点未实测）。
+    // gpt-5.6-terra 官方仍在售（$2/$12）。
+    defaultModel: 'gpt-5.6-terra',
     supportsJsonMode: true,
   },
 ]
@@ -65,7 +70,7 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       provider: 'deepseek',
-      model: 'deepseek-v4-pro',
+      model: 'deepseek-flash',
       setProvider: (provider) =>
         set({ provider, model: PROVIDERS.find((p) => p.id === provider)?.defaultModel ?? '' }),
       setModel: (model) => set({ model }),
@@ -73,13 +78,16 @@ export const useSettings = create<SettingsState>()(
     {
       name: 'llm-infra-settings',
       partialize: (s) => ({ provider: s.provider, model: s.model }),
-      version: 1, // v1：默认档 deepseek-v4-flash → v4-pro，老会话的 localStorage 不迁移就永远停在 flash
-      migrate: (persisted: unknown) => {
+      // v1：默认档 deepseek-v4-flash → v4-pro；v2（2026-12-16）：v4-pro → deepseek-flash。
+      // 老会话的 localStorage 不迁移就永远停在旧档
+      version: 2,
+      migrate: (persisted: unknown, version: number) => {
         const s = persisted as Partial<SettingsState> | undefined
-        // 只改写「还停在旧默认值」的这一种情况：用户手填过别的 model id（含刻意选回 flash 之外的档）
-        // 属于显式选择，迁移无权覆盖
-        if (s?.provider === 'deepseek' && s.model === 'deepseek-v4-flash') {
-          return { ...s, model: 'deepseek-v4-pro' } as SettingsState
+        // 只改写「还停在旧默认值」的情况：v0 的 v4-flash（当时的默认）与 v1 的 v4-pro 都走到 deepseek-flash；
+        // v1 起手填的 deepseek-v4-flash 属于显式选择，迁移无权覆盖
+        const staleDefault = s?.model === 'deepseek-v4-pro' || (version < 1 && s?.model === 'deepseek-v4-flash')
+        if (s?.provider === 'deepseek' && staleDefault) {
+          return { ...s, model: 'deepseek-flash' } as SettingsState
         }
         return s as SettingsState
       },
