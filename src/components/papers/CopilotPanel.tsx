@@ -4,7 +4,7 @@ import { useAuthStore } from '../../lib/auth/authStore'
 import {
   buildStructuredFallbackSpec,
   COST_CONFIRM_THRESHOLDS,
-  DEEPSEEK_V4_PRO,
+  DEEPSEEK_FLASH,
   PAPER_TASKS,
   type PaperProviderId,
 } from '../../data/paperPolicy'
@@ -143,7 +143,7 @@ interface SendParams {
   extraDirectives?: readonly string[]
   /** teach-back 轮：verdict 岛回写画像时的概念 */
   teachBackConcept?: string
-  /** 回答来源标注（并列展示深度解释时，如 deepseek-v4-pro · 深度解释） */
+  /** 回答来源标注（并列展示深度解释时，如 deepseek-flash · 深度解释） */
   sourceLabel?: string
   /** 问题由用户自己写（不是脚本/模板）：只有这种问题才做抽象度启发式画像 */
   userAuthored?: boolean
@@ -937,7 +937,7 @@ export default function CopilotPanel({
     [recordEvidence, repo],
   )
 
-  /** 「换一种深度解释」：同轮上下文用 deepAlt 档（deepseek-v4-pro 深思考、更高温度）重发，并列展示并标注来源 */
+  /** 「换一种深度解释」：同轮上下文用 deepAlt 档（深思考、更高温度）重发，并列展示并标注来源 */
   const deepAlternative = useCallback(
     (msg: StoredMessage) => {
       if (busy) return
@@ -955,7 +955,7 @@ export default function CopilotPanel({
         task: 'deepAlt',
         planIsland: false,
         label: '深度解释',
-        sourceLabel: 'deepseek-v4-pro · 深度解释',
+        sourceLabel: `${PAPER_TASKS.deepAlt.cap.model} · 深度解释`,
         displayText: '【换一种深度解释】',
         ...(turn.quotes ? { quotes: turn.quotes } : {}),
       })
@@ -1214,7 +1214,7 @@ export default function CopilotPanel({
   // 论文地图管线
   // -----------------------------------------------------------------------
   const units = useMemo(() => sectionizeUnits(blocks), [blocks])
-  const briefEstimate = useMemo(() => estimateBriefCost(units, DEEPSEEK_V4_PRO.pricing), [units])
+  const briefEstimate = useMemo(() => estimateBriefCost(units, DEEPSEEK_FLASH.pricing), [units])
   const briefRunning = briefUi?.status === 'running' && briefUi.paperId === paper.id
   const hasBrief = briefData?.paperId === paper.id
   const briefAbortRef = useRef<AbortController | null>(null)
@@ -1486,7 +1486,7 @@ export default function CopilotPanel({
         <PersonaChip value={session?.persona} onChange={setPersona} />
         <span>
           {sessionCost > 0 && <>会话累计 {formatUsd(sessionCost)} · </>}
-          deepseek-v4-pro
+          {PAPER_TASKS.chat.cap.model}
           {paper.sensitive ? ' · 敏感模式（远程调用已禁用）' : ''}
         </span>
         <button

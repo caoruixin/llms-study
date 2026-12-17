@@ -5,7 +5,7 @@ import type { PaperCallSpec } from '../../data/paperPolicy'
  * provider 参数适配（§5.2）：DeepSeek 与 Kimi 的请求体差异全部集中在这里，
  * 纯函数、契约测试重点。任何新参数差异先改这里再改测试，禁止在调用方散落 if。
  *
- * DeepSeek（deepseek-v4-pro）：
+ * DeepSeek（deepseek-flash；deepseek-v4-pro 参数相同）：
  * - 普通问答显式 `thinking: { type: 'disabled' }`；深度任务 `thinking: { type: 'enabled' }` + `reasoning_effort: 'high'`。
  * - 流式且 cap.streamUsage 时带 `stream_options: { include_usage: true }`（否则 usage 尾帧不发）。
  * - 输出上限用 `max_tokens`；sampling tunable，spec 带 temperature 才发送。

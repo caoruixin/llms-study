@@ -342,7 +342,7 @@ export function buildTextDocChunks(input: TextDocInput): TextDocChunks {
     `${input.blocks.length} 段`,
     `导出于 ${fmtDate(input.now ?? new Date())}`,
     TEXT_FLAVOR_NAME[input.flavor],
-    `译文为 ${input.model ?? 'deepseek-v4-pro'} 机器翻译`,
+    `译文为 ${input.model ?? 'deepseek-flash'} 机器翻译`,
   ]
     .filter((s) => s !== '')
     .join(' · ')

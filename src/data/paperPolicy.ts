@@ -24,6 +24,7 @@ export interface ModelCapability {
   pricing: { inPerMTok: number; outPerMTok: number; sourceUrl: string; asOf: string }
 }
 
+/** 2026-12-16 起退出生产路由（全任务改 DEEPSEEK_FLASH）；保留供一行回切。 */
 export const DEEPSEEK_V4_PRO: ModelCapability = {
   provider: 'deepseek',
   model: 'deepseek-v4-pro',
@@ -44,6 +45,29 @@ export const DEEPSEEK_V4_PRO: ModelCapability = {
     outPerMTok: 0.87,
     sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing/',
     asOf: '2026-08-12',
+  },
+}
+
+/**
+ * 生产路由（2026-12-16 起全任务统一）：deepseek-flash 是官方新模型名，现指向 V4.1-Flash-1017。
+ * 请求参数与 V4-Pro 一致（thinking 可开关、json_object、max_tokens、stream_options），只换 model 与价格。
+ */
+export const DEEPSEEK_FLASH: ModelCapability = {
+  provider: 'deepseek',
+  model: 'deepseek-flash',
+  proxyPrefix: '/api/deepseek',
+  chatPath: '/chat/completions',
+  structured: 'json_object',
+  thinking: { kind: 'toggle', defaultOn: false },
+  sampling: 'tunable',
+  maxOutputParam: 'max_tokens',
+  streamUsage: true,
+  pricing: {
+    // 高峰价（与 src/data/pricing.ts 同口径）；错峰 5 折 $0.15/$0.60。估算偏保守。
+    inPerMTok: 0.3,
+    outPerMTok: 1.2,
+    sourceUrl: 'https://api-docs.deepseek.com/quick_start/pricing/',
+    asOf: '2026-12-08',
   },
 }
 
@@ -89,19 +113,19 @@ export interface PaperTaskSpec extends PaperCallSpec {
  * - briefDigest / briefSynthesis：论文地图分单元摘要与综合（json_object + 本地校验，brief 单配）。
  */
 export const PAPER_TASKS = {
-  chat: { cap: DEEPSEEK_V4_PRO, thinking: 'off', maxOutputTokens: 1500, temperature: 0.5, inputBudgetTokens: 12_000 },
+  chat: { cap: DEEPSEEK_FLASH, thinking: 'off', maxOutputTokens: 1500, temperature: 0.5, inputBudgetTokens: 12_000 },
   deep: {
-    cap: DEEPSEEK_V4_PRO,
+    cap: DEEPSEEK_FLASH,
     thinking: 'on-high',
     // DeepSeek thinking 模式下 max_tokens 是推理+正文的共享预算：3000 时硬题（跨章节综合/算法拆解）
     // 推理可独占全额导致正文空流（评测实测 vllm-m5 6/6、attn-c-cross 5/6 失败，asOf 2026-08-13）。
-    // 6000 最坏成本 24K in + 6K out ≈ $0.0157，仍低于 $0.02 确认阈值（§5.4）。
+    // 6000 最坏成本 24K in + 6K out ≈ $0.0144（deepseek-flash 高峰价），仍低于 $0.02 确认阈值（§5.4）。
     maxOutputTokens: 6000,
     temperature: 0.4,
     inputBudgetTokens: 24_000,
   },
   briefDigest: {
-    cap: DEEPSEEK_V4_PRO,
+    cap: DEEPSEEK_FLASH,
     thinking: 'off',
     responseFormat: { type: 'json_object' },
     maxOutputTokens: 900,
@@ -109,7 +133,7 @@ export const PAPER_TASKS = {
     inputBudgetTokens: 24_000,
   },
   briefSynthesis: {
-    cap: DEEPSEEK_V4_PRO,
+    cap: DEEPSEEK_FLASH,
     thinking: 'off',
     responseFormat: { type: 'json_object' },
     maxOutputTokens: 2000,
@@ -118,12 +142,12 @@ export const PAPER_TASKS = {
   },
   /**
    * 显式深度升级：用户点「换一种深度解释」时的独立深度回答。
-   * 用户决策（2026-08-13）：全任务统一 deepseek-v4-pro，kimi-k3 退出生产路由（capability 保留备用）。
+   * 用户决策（2026-08-13）：全任务统一 DeepSeek，kimi-k3 退出生产路由（capability 保留备用）；2026-12-16 起 deepseek-flash。
    * temperature 略高于 deep 的 0.4——「换一种讲法」需要真实的多样性而非同参重放；
    * 输出上限 6000 与 deep 一致（推理+正文共享预算，防空流）。
    */
   deepAlt: {
-    cap: DEEPSEEK_V4_PRO,
+    cap: DEEPSEEK_FLASH,
     thinking: 'on-high',
     maxOutputTokens: 6000,
     temperature: 0.6,
@@ -131,12 +155,11 @@ export const PAPER_TASKS = {
   },
   /**
    * 全文翻译（三态切换）：非流式 JSON 逐块批量翻译，validate→修复→兜底阶梯天然是对齐保险。
-   * V1 收敛 deepseek-v4-pro（与全任务统一决策一致）；若 flash 档 pricing 实核通过，
-   * 在此把 cap 换成对应 capability 即可一行切换。
+   * 与全任务统一决策一致（2026-12-16 起 deepseek-flash）；换档只需把 cap 换成对应 capability。
    * 输入预算 4000 ≈ system 提示 + 单包 ≤1800 token 正文 + JSON 包装；输出 4000 覆盖中译膨胀。
    */
   translate: {
-    cap: DEEPSEEK_V4_PRO,
+    cap: DEEPSEEK_FLASH,
     thinking: 'off',
     responseFormat: { type: 'json_object' },
     maxOutputTokens: 4000,
@@ -149,11 +172,11 @@ export type PaperTaskId = keyof typeof PAPER_TASKS
 
 /**
  * 结构化兜底 spec（§5.5：主调用 + 同模型修复均失败后的第三次尝试）。
- * 用户决策（2026-08-13）：兜底同样用 deepseek-v4-pro（json_object + 低温），不再跨厂到 Kimi。
+ * 用户决策（2026-08-13）：兜底同样用 DeepSeek 主力档（json_object + 低温，2026-12-16 起 deepseek-flash），不再跨厂到 Kimi。
  */
 export function buildStructuredFallbackSpec(maxOutputTokens: number): PaperCallSpec {
   return {
-    cap: DEEPSEEK_V4_PRO,
+    cap: DEEPSEEK_FLASH,
     thinking: 'off',
     responseFormat: { type: 'json_object' },
     maxOutputTokens,
